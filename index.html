@@ -124,6 +124,29 @@
   .death-box .dsub { color:#c9a7ad; font-size:13px; margin-bottom:14px; line-height:1.6; }
   .death-box .dtext { font-size:16px; line-height:1.95; white-space:pre-wrap; min-height:96px; }
   .death-box .btn-ghost { background:#3a232c; color:#f3e9ec; }
+  .mental-wrap { width:100%; margin-top:4px; }
+  .mental-head { display:flex; justify-content:space-between; align-items:baseline; font-size:13px; font-weight:800; color:#33506b; }
+  .mental-head .mval { color:#6b7d87; font-weight:700; }
+  .mental-bar { height:12px; border-radius:999px; background:#e3ebf1; overflow:hidden; margin-top:5px; }
+  .mental-fill { height:100%; border-radius:999px; transition:width .6s ease; }
+  .dark-badge { display:inline-block; background:#241318; color:#ff8f96; font-weight:800; font-size:12px; border-radius:999px; padding:3px 10px; margin-top:7px; }
+  .girldeath-card { cursor:pointer; border-left:5px solid #7b4ba8; }
+  .girldeath-card.future { opacity:.55; }
+  .gd-head { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:baseline; }
+  .gd-time { font-size:19px; font-weight:800; }
+  .gd-who { font-size:17px; font-weight:800; color:#5b357e; }
+  .gd-where { color:#6b7d87; font-size:13px; }
+  .gd-method { font-size:14px; line-height:1.7; margin-top:5px; color:#3c4a58; }
+  .gd-disposal { font-size:13px; line-height:1.7; margin-top:3px; color:#6b7d87; }
+  .log-summary { font-size:14px; font-weight:700; line-height:1.8; }
+  .log-counts { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+  .log-count { background:#fdecec; color:#b4232a; border-radius:999px; padding:4px 11px; font-size:13px; font-weight:800; }
+  .log-entry { border-top:1px solid #edf1f5; padding:8px 0; font-size:13px; line-height:1.7; color:#3c4a58; }
+  .log-entry .lhead { font-weight:800; color:#2b3a42; }
+  .chip.dead { opacity:.65; }
+  .scene-chip.dead { background:#e8e4ea; color:#5b4a63; }
+  .sched-row.dead-row { opacity:.45; text-decoration:line-through; }
+  .dp-dot.girl { background:#7b4ba8; border-radius:2px; transform:rotate(45deg); width:10px; height:10px; margin-left:-5px; top:2px; }
   @media (max-width:400px) { .clock{font-size:22px;min-width:68px} .play{width:52px;height:52px} }
 </style>
 </head>
@@ -143,6 +166,11 @@
       <span class="event-badge" id="eventTitle"></span>
       <div class="death-status" id="deathStatus"></div>
       <div class="event-note" id="eventNote"></div>
+      <div class="mental-wrap">
+        <div class="mental-head"><span>おじさんの精神</span><span class="mval" id="mentalVal"></span></div>
+        <div class="mental-bar"><div class="mental-fill" id="mentalFill"></div></div>
+        <span id="darkBadge"></span>
+      </div>
       <button class="btn btn-primary" id="nextDayBtn">次の日へ進む</button>
       <span id="resetArea"></span>
       <div class="day-note">何回死んでも、一応1日生き延びたことになる</div>
@@ -158,6 +186,12 @@
   <h2 class="sec">死亡ポイント</h2>
   <div id="deathList"></div>
 
+  <h2 class="sec">少女同士の殺し合い</h2>
+  <div id="girlDeathList"></div>
+
+  <h2 class="sec">周回記録・死因ログ</h2>
+  <div id="deathLog"></div>
+
   <h2 class="sec">乗船者</h2>
   <div class="chips" id="crewChips"></div>
 
@@ -168,6 +202,7 @@
       <p>少女たちの目的は、おじさんを自分の嫁にすること。おじさんの目的は「なんの事件も起こさず」に、乗っている船を目的地まで到着させること。</p>
       <p>巻き戻しのトリガーは、おじさんの死。少女たちは巻き戻しを薄く認識しているが、確実なところまでは分かっていない。おじさんは巻き戻しを「夢」としてしか覚えておらず、悪寒と悪夢だけが積み重なっていく。</p>
       <p>おじさんは圧倒的善人で倫理観があり、どれだけ求愛されても少女たちに手を出さない。殺されても、少女たちを恨むことなく死を迎える。目的地に着く日は分からない。実質エンドレス。おじさんに勝ち目はない。</p>
+      <p>少女同士でも殺し合う。死んだ少女はその日1日その部屋から自発的に動かず、他の少女に遺体を処理されることもある。次の日には、おじさんが死んでいなくても、一応死に戻りした状態で生き返る。おじさんの精神は死ぬたびに削れ、たまに暗黒面に落ちる周回が混ざる。</p>
     </div>
   </details>
 </div>
@@ -359,6 +394,12 @@ function initialState() {
     event: clone(DAY_EVENTS[5]),
     loopsToday: 0,
     totalDeaths: 0,
+    deathLog: [],
+    mental: 100,
+    darkSide: false,
+    darkLoops: 0,
+    girlDeaths: null,
+    girlDeathTotal: 0,
   };
 }
 let state;
@@ -367,6 +408,13 @@ try {
   state = raw ? JSON.parse(raw) : initialState();
   if (!state.characters || !state.characters.length) state = initialState();
 } catch (e) { state = initialState(); }
+/* 旧保存データへの追加項目の補完 */
+if (!Array.isArray(state.deathLog)) state.deathLog = [];
+if (typeof state.mental !== "number") state.mental = 100;
+if (typeof state.darkSide !== "boolean") state.darkSide = false;
+if (typeof state.darkLoops !== "number") state.darkLoops = 0;
+if (!("girlDeaths" in state)) state.girlDeaths = null;
+if (typeof state.girlDeathTotal !== "number") state.girlDeathTotal = 0;
 function save() { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {} }
 
 let currentMinute = 720;
@@ -392,20 +440,49 @@ function entryAt(ch, minute) {
   return cur;
 }
 function roomAt(ch, minute) { return entryAt(ch, minute)[1]; }
+function girlDeathOf(slug) {
+  return (state.girlDeaths || []).find(e => e.victimSlug === slug) || null;
+}
+function isDeadAt(ch, minute) {
+  if (ch.isOjisan) return false;
+  const ev = girlDeathOf(ch.slug);
+  return !!ev && minute >= ev.minute;
+}
+function disposalEffective(ev) {
+  if (!ev.disposal) return false;
+  /* 処理する少女が処理時刻より前に死んでいたら、処理は行われない */
+  const dEv = girlDeathOf(ev.disposal.bySlug);
+  return !(dEv && dEv.minute < ev.disposal.minute);
+}
+/* 死亡した少女はその日1日その部屋から自発的に動かない。処理されれば移動／消える */
+function effectiveRoomAt(ch, minute) {
+  if (ch.isOjisan) return roomAt(ch, minute);
+  const ev = girlDeathOf(ch.slug);
+  if (!ev || minute < ev.minute) return roomAt(ch, minute);
+  if (ev.disposal && minute >= ev.disposal.minute && disposalEffective(ev)) return ev.disposal.destRoomId;
+  return ev.roomId;
+}
+function aliveGirlsAt(minute) {
+  return girls().filter(g => !isDeadAt(g, minute));
+}
 function occupants(roomId, minute) {
-  return state.characters.filter(c => roomAt(c, minute) === roomId);
+  return state.characters.filter(c => effectiveRoomAt(c, minute) === roomId);
 }
 /* 死亡ポイント: 7:00-24:00で、おじさんと同室の少女がちょうど1人の区間 */
 function deathPoints() {
   const oj = ojisan();
   const bounds = new Set([420, 1440]);
   state.characters.forEach(c => c.schedule.forEach(e => { if (e[0] > 420 && e[0] < 1440) bounds.add(e[0]); }));
+  (state.girlDeaths || []).forEach(ev => {
+    if (ev.minute > 420 && ev.minute < 1440) bounds.add(ev.minute);
+    if (ev.disposal && ev.disposal.minute > 420 && ev.disposal.minute < 1440) bounds.add(ev.disposal.minute);
+  });
   const sorted = [...bounds].sort((a, b) => a - b);
   const points = [];
   for (let i = 0; i < sorted.length - 1; i++) {
     const start = sorted[i], end = sorted[i + 1];
     const roomId = roomAt(oj, start);
-    const withGirls = girls().filter(g => roomAt(g, start) === roomId);
+    const withGirls = aliveGirlsAt(start).filter(g => effectiveRoomAt(g, start) === roomId);
     if (withGirls.length === 1) {
       const g = withGirls[0];
       const last = points[points.length - 1];
@@ -425,14 +502,18 @@ function sceneDescription(room, occ, minute) {
   const oj = ojisan();
   const hasOj = occ.some(c => c.isOjisan);
   const gs = occ.filter(c => !c.isOjisan);
-  if (hasOj && gs.length === 1) {
-    const g = gs[0];
+  const corpses = gs.filter(c => isDeadAt(c, minute));
+  const aliveGs = gs.filter(c => !isDeadAt(c, minute));
+  if (room.id === "ojisan-room" && hasOj && state.darkSide)
+    return "おじさんの部屋。内側から鍵が掛けられ、ノックにも返事がない。悪夢の続きみたいな空気が漂っている。";
+  if (hasOj && aliveGs.length === 1) {
+    const g = aliveGs[0];
     if (g.stance === "護衛") return g.name + "がおじさんの傍で警戒している。守られているはずなのに、空気は張り詰めている。";
     if (g.stance === "殺さない派") return g.name + "とおじさんが二人きり。静かな時間が、少しずつおじさんを削っていく。";
     return g.name + "とおじさんが二人きり。誰も止める者はいない。";
   }
   if (room.id === "dining") {
-    if (gs.length >= 4) return "談笑しているが、腹の探り合いをしている。おじさんの席だけは、誰も譲らない。";
+    if (aliveGs.length >= 4) return "談笑しているが、腹の探り合いをしている。おじさんの席だけは、誰も譲らない。";
     if (hasOj) return "おじさんの周りに視線が集まっている。食事は進んでいない。";
     return "食器の音だけが響いている。誰かがおじさんの話を始めると、空気が変わる。";
   }
@@ -459,7 +540,7 @@ function sceneDescription(room, occ, minute) {
 function render() {
   const oj = ojisan();
   const ojRoom = roomById(roomAt(oj, currentMinute));
-  const withGirls = girls().filter(g => roomAt(g, currentMinute) === ojRoom.id);
+  const withGirls = aliveGirlsAt(currentMinute).filter(g => effectiveRoomAt(g, currentMinute) === ojRoom.id);
   const points = deathPoints();
 
   $("topClock").textContent = fmt(currentMinute);
@@ -478,6 +559,7 @@ function render() {
     sb.className = "status-btn";
     sb.textContent = "おじさんは今ひとり（" + floorName(ojRoom.floor) + "・" + ojRoom.name + "）";
   }
+  if (state.darkSide) sb.textContent = "【暗黒面】" + sb.textContent;
   sb.onclick = () => { currentFloor = ojRoom.floor; render(); };
 
   $("noticeBox").innerHTML = notice ? '<div class="notice">' + esc(notice) + "</div>" : "";
@@ -487,6 +569,7 @@ function render() {
     ? "この日、" + state.loopsToday + "回死んで巻き戻った（通算" + state.totalDeaths + "回）"
     : (state.totalDeaths > 0 ? "通算" + state.totalDeaths + "回死んで巻き戻った" : "まだ死んでいない");
   $("eventNote").textContent = state.event.note;
+  renderMental();
   $("resetArea").innerHTML = state.dayNumber > 1 || state.totalDeaths > 0
     ? (resetConfirm
         ? '<button class="btn btn-danger" id="resetYes">戻す</button> <button class="btn btn-ghost" id="resetNo">やめる</button>'
@@ -498,7 +581,7 @@ function render() {
 
   /* 階タブ */
   $("floorTabs").innerHTML = FLOORS.map(f => {
-    const cnt = state.characters.filter(c => roomById(roomAt(c, currentMinute)).floor === f.id).length;
+    const cnt = state.characters.filter(c => { const r = effectiveRoomAt(c, currentMinute); return r && roomById(r).floor === f.id; }).length;
     const hasOj = ojRoom.floor === f.id;
     return '<button class="floor-tab' + (currentFloor === f.id ? " active" : "") + '" data-floor="' + f.id + '">'
       + f.name + '<span class="cnt">' + cnt + '人</span>' + (hasOj ? '<span class="odia">◆</span>' : "") + "</button>";
@@ -508,6 +591,8 @@ function render() {
   renderMap(points);
   renderScene();
   renderDeathList(points);
+  renderGirlDeaths();
+  renderDeathLog();
   renderCrew();
   renderTimebar(points);
 }
@@ -516,7 +601,7 @@ function renderMap(points) {
   const oj = ojisan();
   const dangerRoom = (() => {
     const r = roomAt(oj, currentMinute);
-    return girls().filter(g => roomAt(g, currentMinute) === r).length === 1 ? r : null;
+    return aliveGirlsAt(currentMinute).filter(g => effectiveRoomAt(g, currentMinute) === r).length === 1 ? r : null;
   })();
   const rooms = ROOMS.filter(r => r.floor === currentFloor);
   let svg = '<svg viewBox="0 0 400 716" role="img" aria-label="エアシップ上面図">';
@@ -533,11 +618,15 @@ function renderMap(points) {
       const col = i % cols, row = Math.floor(i / cols);
       const cx = room.x + 30 + col * 52;
       const cy = room.y + 46 + row * 44;
-      const isDangerGirl = danger && !ch.isOjisan;
+      const dead = isDeadAt(ch, currentMinute);
+      const isDangerGirl = danger && !ch.isOjisan && !dead;
       svg += '<g class="dotg" data-slug="' + esc(ch.slug) + '" transform="translate(' + cx + "," + cy + ')">';
       svg += '<circle r="20" fill="transparent"/>';
       if (ch.isOjisan) {
-        svg += '<polygon points="0,-11 11,0 0,11 -11,0" fill="#ff7a1a" stroke="#fff" stroke-width="2"/>';
+        svg += '<polygon points="0,-11 11,0 0,11 -11,0" fill="' + (state.darkSide ? "#2b2b33" : "#ff7a1a") + '" stroke="' + (state.darkSide ? "#e5484d" : "#fff") + '" stroke-width="2"/>';
+      } else if (dead) {
+        svg += '<circle r="8" fill="#9a93a3" stroke="#5b4a63" stroke-width="2"/>';
+        svg += '<path d="M-5,-5 L5,5 M5,-5 L-5,5" stroke="#3a2f42" stroke-width="2.2" stroke-linecap="round"/>';
       } else {
         svg += '<circle r="8" fill="' + esc(ch.color) + '" stroke="' + (isDangerGirl ? "#e5484d" : "#fff") + '" stroke-width="2"' + (isDangerGirl ? ' class="pulse"' : "") + "/>";
       }
@@ -556,14 +645,21 @@ function renderScene() {
   for (const room of rooms) {
     const occ = occupants(room.id, currentMinute);
     if (!occ.length) continue;
-    const danger = occ.some(c => c.isOjisan) && occ.filter(c => !c.isOjisan).length === 1;
+    const danger = occ.some(c => c.isOjisan) && occ.filter(c => !c.isOjisan && !isDeadAt(c, currentMinute)).length === 1;
     html += '<div class="card scene-card' + (danger ? " danger" : "") + '">';
     html += '<div class="scene-room">' + esc(room.name) + "</div>";
-    html += '<div class="scene-chips">' + occ.map(c =>
-      '<span class="scene-chip"><span class="cdot' + (c.isOjisan ? " ojisan" : "") + '" style="background:' + (c.isOjisan ? "" : esc(c.color)) + '"></span>' + esc(c.name) + "</span>"
-    ).join("") + "</div>";
+    html += '<div class="scene-chips">' + occ.map(c => {
+      const dead = isDeadAt(c, currentMinute);
+      return '<span class="scene-chip' + (dead ? " dead" : "") + '"><span class="cdot' + (c.isOjisan ? " ojisan" : "") + '" style="background:' + (c.isOjisan ? "" : dead ? "#9a93a3" : esc(c.color)) + '"></span>' + esc(c.name) + (dead ? "（死亡）" : "") + "</span>";
+    }).join("") + "</div>";
     html += '<div class="scene-desc">' + esc(sceneDescription(room, occ, currentMinute)) + "</div>";
-    html += '<div class="scene-acts">' + occ.map(c => esc(c.name) + "：" + esc(entryAt(c, currentMinute)[2])).join("<br>") + "</div>";
+    const corpseNotes = occ.filter(c => isDeadAt(c, currentMinute)).map(c => {
+      const ev = girlDeathOf(c.slug);
+      const hidden = ev.disposal && currentMinute >= ev.disposal.minute && disposalEffective(ev) && ev.disposal.destRoomId === room.id && ev.roomId !== room.id;
+      return esc(c.name) + (hidden ? "の遺体が、ここに隠されている。" : "の遺体が、そのまま残されている。");
+    });
+    if (corpseNotes.length) html += '<div class="scene-desc" style="color:#5b357e;font-weight:700">' + corpseNotes.join("<br>") + "</div>";
+    html += '<div class="scene-acts">' + occ.map(c => esc(c.name) + "：" + esc(isDeadAt(c, currentMinute) ? "死亡している" : entryAt(c, currentMinute)[2])).join("<br>") + "</div>";
     html += "</div>";
   }
   $("sceneList").innerHTML = html || '<div class="card empty-note">この階には誰もいない。</div>';
@@ -587,10 +683,12 @@ function renderDeathList(points) {
 
 function renderCrew() {
   $("crewChips").innerHTML = state.characters.map(c => {
-    const room = roomById(roomAt(c, currentMinute));
-    return '<button class="chip" data-slug="' + esc(c.slug) + '">'
-      + '<span class="cdot' + (c.isOjisan ? " ojisan" : "") + '" style="background:' + (c.isOjisan ? "" : esc(c.color)) + '"></span>'
-      + esc(c.name) + '<span class="where">' + floorName(room.floor) + "・" + esc(room.name) + "</span></button>";
+    const eff = effectiveRoomAt(c, currentMinute);
+    const dead = isDeadAt(c, currentMinute);
+    const where = eff ? floorName(roomById(eff).floor) + "・" + roomById(eff).name + (dead ? "・死亡" : "") : "処理済み";
+    return '<button class="chip' + (dead ? " dead" : "") + '" data-slug="' + esc(c.slug) + '">'
+      + '<span class="cdot' + (c.isOjisan ? " ojisan" : "") + '" style="background:' + (c.isOjisan ? "" : dead ? "#9a93a3" : esc(c.color)) + '"></span>'
+      + esc(c.name) + '<span class="where">' + esc(where) + "</span></button>";
   }).join("") + '<button class="chip add" id="addCharBtn">＋ キャラ追加</button>';
   document.querySelectorAll("#crewChips .chip[data-slug]").forEach(b => b.onclick = () => openDetail(b.dataset.slug));
   $("addCharBtn").onclick = openAdd;
@@ -607,7 +705,197 @@ function renderTimebar(points) {
     return '<span class="dp-line" style="left:' + left + "%;width:" + width + '%"></span>'
       + '<button class="dp-dot" data-i="' + i + '" style="left:' + left + '%" aria-label="死亡ポイント ' + fmt(p.start) + '"></button>';
   }).join("");
-  document.querySelectorAll(".dp-dot").forEach(b => b.onclick = () => gotoDeath(points[Number(b.dataset.i)]));
+  const girlDots = (state.girlDeaths || []).map((ev, i) => {
+    const left = (ev.minute - 420) / (1440 - 420) * 100;
+    return '<button class="dp-dot girl" data-gi="' + i + '" style="left:' + left + '%" aria-label="少女の死亡 ' + fmt(ev.minute) + '"></button>';
+  }).join("");
+  $("dpDots").innerHTML += girlDots;
+  document.querySelectorAll(".dp-dot[data-i]").forEach(b => b.onclick = () => gotoDeath(points[Number(b.dataset.i)]));
+  document.querySelectorAll(".dp-dot.girl").forEach(b => b.onclick = () => {
+    const ev = (state.girlDeaths || [])[Number(b.dataset.gi)];
+    if (!ev) return;
+    stopPlay();
+    currentMinute = ev.minute;
+    currentFloor = roomById(ev.roomId).floor;
+    notice = "";
+    render();
+  });
+}
+
+/* ===== 精神ゲージ・暗黒面 ===== */
+function mentalLabel() {
+  if (state.darkSide) return "暗黒面に落ちている";
+  if (state.mental >= 70) return "安定している";
+  if (state.mental >= 45) return "悪寒が重なっている";
+  if (state.mental >= 25) return "限界が近い";
+  return "暗黒面が近い";
+}
+function renderMental() {
+  const m = Math.max(0, Math.min(100, state.mental));
+  $("mentalVal").textContent = m + " / 100　" + mentalLabel();
+  const fill = $("mentalFill");
+  fill.style.width = m + "%";
+  fill.style.background = state.darkSide ? "#241318" : m >= 70 ? "#7fb069" : m >= 45 ? "#e8b34b" : m >= 25 ? "#e07b39" : "#c93a3a";
+  $("darkBadge").innerHTML = state.darkSide ? '<span class="dark-badge">暗黒面の周回</span>' : "";
+}
+function rollDarkSide() {
+  const m = state.mental;
+  const chance = m <= 15 ? 0.8 : m <= 30 ? 0.5 : m <= 45 ? 0.2 : 0;
+  state.darkSide = Math.random() < chance;
+  if (state.darkSide) state.darkLoops += 1;
+}
+
+/* ===== 少女同士の殺し合い ===== */
+const GIRL_KILL_METHODS = {
+  "閉じ込める": "冷蔵庫に閉じ込めて、凍死させた",
+  "燃やす": "火を放って焼き殺した",
+  "観察": "実験と称して殺し、時刻を記録した",
+  "嫁入り": "式の邪魔だと言って殺した",
+  "死体ライフ": "穏やかに笑いながら殺した",
+  "世話": "食事に薬を盛って殺した",
+  "護衛": "おじさんに近づく前に斬り伏せた",
+  "捕食": "食べてしまった",
+  "手篭め": "寝込みを襲って殺した",
+  "": "静かに殺した",
+};
+const DISPOSAL_METHODS = [
+  { text: "窓から投げ捨てた", dest: null, w: 3 },
+  { text: "甲板から捨てた", dest: null, w: 3 },
+  { text: "冷蔵庫に隠した", dest: "fridge", w: 2 },
+  { text: "倉庫の奥に隠した", dest: "storage", w: 2 },
+  { text: "貨物室の積み荷の影に隠した", dest: "cargo", w: 2 },
+];
+function weightedPick(items) {
+  const total = items.reduce((a, x) => a + x.w, 0);
+  let r = Math.random() * total;
+  for (const x of items) { r -= x.w; if (r <= 0) return x; }
+  return items[items.length - 1];
+}
+function generateGirlDeaths() {
+  const oj = ojisan();
+  const gs = girls();
+  const events = [];
+  if (gs.length >= 2) {
+    const target = Math.random() < 0.6 ? 1 : 2;
+    /* 候補時刻を集めて、間隔を空けて選ぶ */
+    const slots = [];
+    for (let t = 480; t <= 1320; t += 30) slots.push(t);
+    const shuffled = [...slots].sort(() => Math.random() - 0.5);
+    const chosen = [];
+    for (const t of shuffled) {
+      if (chosen.length >= target + 4) break;
+      if (chosen.some(c => Math.abs(c - t) < 150)) continue;
+      chosen.push(t);
+    }
+    chosen.sort((a, b) => a - b);
+    const dead = new Set();
+    for (const minute of chosen) {
+      if (events.length >= target) break;
+      /* 同室の少女グループを探す（おじさん不在を優先、なければ緩和） */
+      let group = null, roomId = null;
+      for (const relax of [false, true]) {
+        const byRoom = {};
+        gs.filter(g => !dead.has(g.slug)).forEach(g => {
+          const r = roomAt(g, minute);
+          (byRoom[r] = byRoom[r] || []).push(g);
+        });
+        const cands = Object.entries(byRoom).filter(([r, members]) =>
+          members.length >= 2 && (relax || roomAt(oj, minute) !== r) && (relax || members.length <= 4));
+        if (cands.length) {
+          /* 2人だけの部屋を優先 */
+          cands.sort((a, b) => (a[1].length - b[1].length) || (Math.random() - 0.5));
+          [roomId, group] = cands[0];
+          break;
+        }
+      }
+      if (!group) continue;
+      const killer = weightedPick(group.map(g => ({
+        g, w: g.stance === "殺す派" ? 3 : g.stance === "護衛" ? 2.5 : 1,
+      }))).g;
+      const victim = weightedPick(group.filter(g => g.slug !== killer.slug).map(g => ({
+        g, w: g.stance === "護衛" ? 1.6 : 1,
+      }))).g;
+      const ev = {
+        minute, victimSlug: victim.slug, killerSlug: killer.slug, roomId,
+        method: GIRL_KILL_METHODS[killer.love] || GIRL_KILL_METHODS[""],
+        disposal: null,
+      };
+      if (killer.love === "捕食") {
+        ev.disposal = { minute: minute + 30, bySlug: killer.slug, text: "食べ尽くした", destRoomId: null };
+      } else if (Math.random() < 0.55) {
+        const dMinute = Math.min(1410, minute + pick([60, 90, 120, 180]));
+        const others = gs.filter(g => g.slug !== victim.slug && !dead.has(g.slug));
+        const by = Math.random() < 0.4 ? killer : pick(others);
+        const dm = weightedPick(DISPOSAL_METHODS);
+        ev.disposal = { minute: dMinute, bySlug: by.slug, text: dm.text, destRoomId: dm.dest };
+      }
+      events.push(ev);
+      dead.add(victim.slug);
+    }
+  }
+  state.girlDeaths = events.sort((a, b) => a.minute - b.minute);
+}
+function charName(slug) {
+  const c = state.characters.find(x => x.slug === slug);
+  return c ? c.name : "誰か";
+}
+function renderGirlDeaths() {
+  const evs = state.girlDeaths || [];
+  if (!evs.length) {
+    $("girlDeathList").innerHTML = '<div class="card empty-note">今日は少女同士の殺し合いは起きていない。</div>';
+    return;
+  }
+  $("girlDeathList").innerHTML = evs.map((ev, i) => {
+    const room = roomById(ev.roomId);
+    let disposalLine;
+    if (ev.disposal && disposalEffective(ev)) {
+      disposalLine = fmt(ev.disposal.minute) + "、" + esc(charName(ev.disposal.bySlug)) + "が遺体を" + esc(ev.disposal.text) + "。";
+    } else if (ev.disposal) {
+      disposalLine = "処理するはずだった" + esc(charName(ev.disposal.bySlug)) + "も死に、遺体は" + esc(room.name) + "に残された。";
+    } else {
+      disposalLine = "遺体は" + esc(room.name) + "にそのまま残されている。";
+    }
+    return '<div class="card girldeath-card' + (ev.minute > currentMinute ? " future" : "") + '" data-i="' + i + '">'
+      + '<div class="gd-head"><span class="gd-time">' + fmt(ev.minute) + '</span>'
+      + '<span class="gd-who">' + esc(charName(ev.victimSlug)) + '、死亡</span>'
+      + '<span class="gd-where">' + floorName(room.floor) + "・" + esc(room.name) + "</span></div>"
+      + '<div class="gd-method">' + esc(charName(ev.killerSlug)) + "が" + esc(charName(ev.victimSlug)) + "を" + esc(ev.method) + "。</div>"
+      + '<div class="gd-disposal">' + disposalLine + "次の日には、何事もなかったように生き返る。</div></div>";
+  }).join("");
+  document.querySelectorAll(".girldeath-card").forEach(el => el.onclick = () => {
+    const ev = evs[Number(el.dataset.i)];
+    stopPlay();
+    currentMinute = ev.minute;
+    currentFloor = roomById(ev.roomId).floor;
+    notice = "";
+    render();
+  });
+}
+
+/* ===== 周回記録・死因ログ ===== */
+function renderDeathLog() {
+  const log = state.deathLog || [];
+  const counts = {};
+  log.forEach(e => { counts[e.girlName] = (counts[e.girlName] || 0) + 1; });
+  const countChips = Object.entries(counts).sort((a, b) => b[1] - a[1])
+    .map(([name, n]) => '<span class="log-count">' + esc(name) + " " + n + "回</span>").join("");
+  let html = '<div class="card">';
+  html += '<div class="log-summary">通算死亡 ' + state.totalDeaths + "回"
+    + "／暗黒面に落ちた周回 " + state.darkLoops + "回"
+    + "／少女が死んだ回数 通算" + state.girlDeathTotal + "回（今日" + (state.girlDeaths || []).length + "件）</div>";
+  if (countChips) html += '<div class="log-counts">' + countChips + "</div>";
+  if (!log.length) {
+    html += '<div class="empty-note">まだ死因の記録はない。</div>';
+  } else {
+    html += [...log].reverse().slice(0, 15).map(e => {
+      const room = roomById(e.roomId);
+      return '<div class="log-entry"><span class="lhead">' + e.day + "日目 " + fmt(e.minute) + "　"
+        + esc(e.girlName) + "（" + floorName(room.floor) + "・" + esc(room.name) + "）"
+        + (e.dark ? "　暗黒面の周回" : "") + "</span><br>" + esc(e.text) + "</div>";
+    }).join("");
+  }
+  html += "</div>";
+  $("deathLog").innerHTML = html;
 }
 
 /* ===== 死亡パターン生成 ===== */
@@ -691,6 +979,10 @@ function openDeath(point) {
     : point.girl.stance === "殺さない派"
       ? point.girl.name + "はその場では殺さない。積み重なった先で、おじさんは死ぬ。"
       : point.girl.name + "と二人きりになった時点で、周回は終わる。";
+  if (state.darkSide) {
+    currentDeath.text += "暗黒面に落ちたおじさんは抵抗した。恨むことなく死ぬはずの男が、最後に少女の名前を呟いた。それでも周回は終わった。";
+    $("deathSub").textContent += "　暗黒面の周回。";
+  }
   $("deathText").textContent = currentDeath.text;
   $("deathOverlay").classList.add("open");
 }
@@ -719,11 +1011,26 @@ $("anotherDeathBtn").onclick = () => {
 $("rewindBtn").onclick = () => {
   state.loopsToday += 1;
   state.totalDeaths += 1;
+  if (currentDeath) {
+    state.deathLog.push({
+      day: state.dayNumber, minute: currentDeath.start,
+      girlSlug: currentDeath.girl.slug, girlName: currentDeath.girl.name,
+      roomId: currentDeath.roomId, stance: currentDeath.girl.stance || "",
+      text: currentDeath.text, dark: !!state.darkSide,
+    });
+    if (state.deathLog.length > 300) state.deathLog = state.deathLog.slice(-300);
+  }
+  state.girlDeathTotal += (state.girlDeaths || []).length;
+  state.mental = Math.max(0, state.mental - (9 + Math.floor(Math.random() * 7)));
+  rollDarkSide();
+  generateGirlDeaths();
   save();
   $("deathOverlay").classList.remove("open");
   currentMinute = 420;
   lastDeathKey = null;
-  notice = "朝7時。悪夢だったことにして、一日が始まる。";
+  notice = state.darkSide
+    ? "朝7時。悪夢の続きみたいな目覚めだった。おじさんの目つきが、いつもと違う。"
+    : "朝7時。悪夢だったことにして、一日が始まる。";
   render();
 };
 $("deathCloseBtn").onclick = () => $("deathOverlay").classList.remove("open");
@@ -736,18 +1043,36 @@ $("sheetOverlay").addEventListener("click", e => { if (e.target === $("sheetOver
 function openDetail(slug) {
   const ch = state.characters.find(c => c.slug === slug);
   if (!ch) return;
-  const room = roomById(roomAt(ch, currentMinute));
+  const effRoomId = effectiveRoomAt(ch, currentMinute);
+  const room = roomById(effRoomId || roomAt(ch, currentMinute));
   const sched = [...ch.schedule].sort((a, b) => a[0] - b[0]);
   const nowEntry = entryAt(ch, currentMinute);
+  const deadEv = isDeadAt(ch, currentMinute) ? girlDeathOf(ch.slug) : null;
   let html = '<button class="close-x" onclick="closeSheet()">✕</button>';
   html += '<h3><span class="cdot' + (ch.isOjisan ? " ojisan" : "") + '" style="background:' + (ch.isOjisan ? "" : esc(ch.color)) + '"></span>'
     + esc(ch.name) + (ch.age ? "　" + esc(ch.age) : "") + "</h3>";
-  html += '<div class="sub">いまは' + floorName(room.floor) + "・" + esc(room.name) + "で「" + esc(nowEntry[2]) + "」</div>";
+  html += '<div class="sub">' + (deadEv
+    ? (effRoomId ? "いまは" + floorName(room.floor) + "・" + esc(room.name) + "で死亡している" : "遺体は処理され、船内にはいない")
+    : "いまは" + floorName(room.floor) + "・" + esc(room.name) + "で「" + esc(nowEntry[2]) + "」") + "</div>";
   html += '<div class="kv">';
   if (ch.love) html += "<b>愛の形：</b>" + esc(ch.love) + "<br>";
   if (ch.stance) html += "<b>立ち位置：</b>" + esc(ch.stance) + "<br>";
   if (ch.appearance) html += "<b>見た目：</b>" + esc(ch.appearance) + "<br>";
   if (ch.note) html += "<b>メモ：</b>" + esc(ch.note) + "<br>";
+  if (deadEv) {
+    html += "<b>死亡：</b>" + fmt(deadEv.minute) + "、" + esc(charName(deadEv.killerSlug)) + "に" + esc(deadEv.method) + "。"
+      + (deadEv.disposal && disposalEffective(deadEv)
+          ? "<br><b>処理：</b>" + fmt(deadEv.disposal.minute) + "、" + esc(charName(deadEv.disposal.bySlug)) + "が遺体を" + esc(deadEv.disposal.text) + "。"
+          : "<br><b>処理：</b>されていない。遺体は" + esc(roomById(deadEv.roomId).name) + "に残されている。")
+      + "<br>次の日には、何事もなかったように生き返る。<br>";
+  }
+  if (ch.isOjisan) {
+    html += "<b>精神：</b>" + state.mental + " / 100（" + mentalLabel() + "）<br>";
+    html += "<b>通算死亡：</b>" + state.totalDeaths + "回<br>";
+  } else {
+    const kills = (state.deathLog || []).filter(e => e.girlSlug === ch.slug).length;
+    if (kills) html += "<b>おじさんを殺した回数：</b>" + kills + "回<br>";
+  }
   html += "</div>";
   html += '<div class="sheet-btns"><button class="btn btn-ghost" id="seeMapBtn">マップで見る</button>'
     + '<button class="btn btn-primary" id="editBtn">編集</button></div>';
@@ -755,7 +1080,8 @@ function openDetail(slug) {
   html += sched.map(e => {
     const r = roomById(e[1]);
     const isNow = e === nowEntry;
-    return '<div class="sched-row' + (isNow ? " now" : "") + '"><span class="t">' + fmt(e[0]) + "</span><span>"
+    const afterDeath = deadEv && e[0] >= deadEv.minute;
+    return '<div class="sched-row' + (isNow && !deadEv ? " now" : "") + (afterDeath ? " dead-row" : "") + '"><span class="t">' + fmt(e[0]) + "</span><span>"
       + floorName(r.floor) + "・" + esc(r.name) + "</span><span>" + esc(e[2]) + "</span></div>";
   }).join("");
   html += "</div>";
@@ -828,6 +1154,7 @@ function openEdit(slug) {
       rows.push([minute, row.querySelector("select").value, row.querySelector(".act").value.trim() || "滞在"]);
     });
     if (rows.length) ch.schedule = rows.sort((a, b) => a[0] - b[0]).slice(0, 48);
+    generateGirlDeaths();
     save();
     render();
     openDetail(slug);
@@ -839,6 +1166,8 @@ function openEdit(slug) {
       + '<button class="btn btn-ghost" id="deleteNo">やめる</button></div>';
     $("deleteYes").onclick = () => {
       state.characters = state.characters.filter(c => c.slug !== slug);
+      state.girlDeaths = (state.girlDeaths || []).filter(ev =>
+        ev.victimSlug !== slug && ev.killerSlug !== slug && !(ev.disposal && ev.disposal.bySlug === slug));
       save(); closeSheet(); render();
     };
     $("deleteNo").onclick = () => { $("deleteConfirm").innerHTML = ""; };
@@ -936,11 +1265,19 @@ $("nextDayBtn").onclick = () => {
   state.event = clone(pick(others));
   state.dayNumber += 1;
   state.loopsToday = 0;
+  const hadGirlDeaths = (state.girlDeaths || []).length > 0;
+  state.girlDeathTotal += (state.girlDeaths || []).length;
+  state.mental = Math.min(100, state.mental + 12);
+  state.darkSide = state.mental < 25 && Math.random() < 0.4;
+  if (state.darkSide) state.darkLoops += 1;
+  generateGirlDeaths();
   save();
   currentMinute = 420;
   currentFloor = "floor2";
   lastDeathKey = null;
-  notice = state.dayNumber + "日目の朝。昨日のことは、悪夢だったことにした。";
+  notice = state.dayNumber + "日目の朝。昨日のことは、悪夢だったことにした。"
+    + (hadGirlDeaths ? "死んだはずの少女も、何事もなかったように朝食の席にいる。" : "")
+    + (state.darkSide ? "おじさんの目つきが、いつもと違う。" : "");
   render();
 };
 function resetVoyage() {
@@ -955,6 +1292,12 @@ function resetVoyage() {
   state.event = fresh.event;
   state.loopsToday = 0;
   state.totalDeaths = 0;
+  state.deathLog = [];
+  state.mental = 100;
+  state.darkSide = false;
+  state.darkLoops = 0;
+  state.girlDeathTotal = 0;
+  generateGirlDeaths();
   resetConfirm = false;
   save();
   currentMinute = 720;
@@ -990,6 +1333,7 @@ $("timeSlider").addEventListener("input", e => {
   checkDeathEntry();
 });
 
+if (!Array.isArray(state.girlDeaths)) { generateGirlDeaths(); save(); }
 render();
 </script>
 </body>
