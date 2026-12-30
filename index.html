@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>少女争奪戦 船マップ</title>
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; padding:0; }
+  body {
+    font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background:#dfe9ee; color:#2b3a42; padding-bottom:196px;
+  }
+  .wrap { max-width:448px; margin:0 auto; padding:14px 14px 8px; }
+  .topclock { display:flex; align-items:baseline; gap:10px; margin:4px 2px 2px; }
+  .topclock .t { font-size:40px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1; }
+  .topclock .period { font-size:15px; font-weight:700; color:#6b7d87; }
+  .topclock .where { margin-left:auto; font-size:13px; color:#6b7d87; }
+  .status-btn {
+    width:100%; border:0; border-radius:14px; padding:13px 14px; margin:10px 0 12px;
+    font-size:15px; font-weight:800; font-family:inherit; cursor:pointer; text-align:left;
+    background:#fff; color:#2b3a42; box-shadow:0 1px 4px rgba(43,58,66,.10);
+  }
+  .status-btn.danger { background:#fdecec; color:#b4232a; border:1.5px solid #e5484d; }
+  .status-btn.warn { background:#fdf3e3; color:#8a5a12; border:1.5px solid #e8b34b; }
+  .card { background:#fff; border-radius:16px; padding:14px 16px; margin:0 0 12px; box-shadow:0 1px 4px rgba(43,58,66,.08); }
+  .dayline { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .daynum { font-size:20px; font-weight:800; }
+  .event-badge { background:#fdecec; color:#b4232a; font-weight:800; font-size:13px; border-radius:999px; padding:4px 11px; }
+  .death-status { width:100%; font-size:13px; color:#6b7d87; }
+  .event-note { width:100%; font-size:13px; color:#6b7d87; line-height:1.65; }
+  .btn { appearance:none; border:0; border-radius:999px; padding:11px 18px; font-size:15px; font-weight:800; cursor:pointer; font-family:inherit; }
+  .btn:active { transform:translateY(2px); }
+  .btn-primary { background:#3e7cb1; color:#fff; }
+  .btn-ghost { background:#eef3f6; color:#33506b; }
+  .btn-danger { background:#c93a3a; color:#fff; }
+  .day-note { width:100%; font-size:12px; color:#6b7d87; }
+  .notice { background:#e8f2e4; border:1.5px solid #7fb069; color:#33502a; border-radius:14px; padding:11px 14px; margin:0 0 12px; font-size:14px; font-weight:700; }
+  .floors { display:flex; gap:8px; margin:0 0 10px; }
+  .floor-tab { flex:1; border:0; border-radius:14px; padding:11px 2px; background:rgba(255,255,255,.7); color:#33506b; font-size:15px; font-weight:800; cursor:pointer; font-family:inherit; }
+  .floor-tab.active { background:#3e7cb1; color:#fff; }
+  .floor-tab .cnt { font-size:12px; font-weight:400; opacity:.9; margin-left:3px; }
+  .floor-tab .odia { color:#ff7a1a; margin-left:3px; }
+  .mapbox { border-radius:18px; overflow:hidden; margin-bottom:12px; background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,.10)); box-shadow:inset 0 0 0 1px rgba(255,255,255,.6); }
+  .mapbox svg { display:block; width:100%; height:auto; }
+  .dotg { cursor:pointer; transition:transform .9s ease; }
+  .dotg text { font-size:11px; font-weight:700; fill:#2b3a42; paint-order:stroke; stroke:rgba(255,255,255,.9); stroke-width:3px; }
+  .pulse { animation:pulse 1.1s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+  h2.sec { font-size:15px; color:#6b7d87; margin:16px 2px 8px; }
+  .scene-card { margin-bottom:10px; }
+  .scene-card.danger { border:1.5px solid #e5484d; background:#fff5f5; }
+  .scene-room { font-weight:800; font-size:15px; margin-bottom:6px; }
+  .scene-chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:7px; }
+  .scene-chip { display:inline-flex; align-items:center; gap:5px; background:#eef3f6; border-radius:999px; padding:4px 10px; font-size:13px; font-weight:700; }
+  .scene-chip .cdot { width:11px; height:11px; border-radius:50%; border:1px solid #c4d0db; }
+  .scene-chip .cdot.ojisan { border-radius:2px; transform:rotate(45deg); background:#ff7a1a; }
+  .scene-desc { font-size:14px; line-height:1.7; color:#3c4a58; }
+  .scene-acts { margin-top:7px; font-size:13px; color:#6b7d87; line-height:1.7; }
+  .death-card { cursor:pointer; }
+  .death-head { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:baseline; }
+  .reddot { color:#e5484d; }
+  .death-time { font-size:19px; font-weight:800; }
+  .death-who { font-size:17px; font-weight:800; }
+  .death-where { color:#6b7d87; font-size:13px; }
+  .stance { color:#b4232a; font-weight:800; font-size:13px; margin-top:4px; }
+  .empty-note { color:#6b7d87; font-size:14px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { display:inline-flex; align-items:center; gap:7px; background:#fff; border:0; border-radius:999px; padding:10px 14px; font-size:15px; font-weight:700; color:#2b3a42; cursor:pointer; box-shadow:0 1px 3px rgba(43,58,66,.10); font-family:inherit; }
+  .chip:active { transform:translateY(2px); }
+  .chip .cdot { width:16px; height:16px; border-radius:50%; border:1.5px solid #c4d0db; flex:none; }
+  .chip .cdot.ojisan { border-radius:3px; transform:rotate(45deg); background:#ff7a1a; border-color:#e8d9c4; }
+  .chip .where { color:#6b7d87; font-size:13px; font-weight:400; }
+  .chip.add { background:transparent; border:1.5px dashed #9db2c4; color:#6b7d87; box-shadow:none; }
+  details.settings { background:rgba(255,255,255,.8); border-radius:16px; padding:14px 16px; margin:14px 0 12px; }
+  details.settings summary { font-weight:800; font-size:16px; cursor:pointer; }
+  details.settings .body { font-size:14px; line-height:1.85; color:#3c4a58; margin-top:10px; }
+  details.settings .body p { margin:0 0 10px; }
+  .timebar { position:fixed; left:0; right:0; bottom:0; z-index:20; background:rgba(255,255,255,.97); border-top:1px solid #cfdde6; padding:10px 16px calc(12px + env(safe-area-inset-bottom)); box-shadow:0 -2px 12px rgba(43,58,66,.10); }
+  .timebar-inner { max-width:448px; margin:0 auto; }
+  .dp-row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:4px; }
+  .dp-label { color:#b4232a; font-weight:800; font-size:14px; }
+  .dp-sub { color:#6b7d87; font-size:12px; }
+  .dp-chip { border:0; background:#fde3e3; color:#b4232a; border-radius:999px; padding:5px 12px; font-size:13px; font-weight:800; cursor:pointer; font-family:inherit; }
+  .dp-chip.active { background:#c93a3a; color:#fff; }
+  .slider-row { display:flex; align-items:center; gap:14px; }
+  .play { flex:none; width:58px; height:58px; border-radius:50%; border:0; background:#3e7cb1; color:#fff; font-size:22px; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+  .play:active { transform:translateY(2px); }
+  .slider-box { flex:1; position:relative; padding-top:16px; }
+  .dp-dots { position:absolute; left:0; right:0; top:2px; height:12px; }
+  .dp-line { position:absolute; top:4px; height:5px; border-radius:3px; background:rgba(229,72,77,.35); }
+  .dp-dot { position:absolute; width:13px; height:13px; margin-left:-6.5px; top:0; border-radius:50%; background:#e5484d; border:2px solid #fff; box-shadow:0 1px 3px rgba(43,58,66,.3); cursor:pointer; padding:0; }
+  input[type=range] { width:100%; accent-color:#3e7cb1; height:32px; margin:0; }
+  .ticks { display:flex; justify-content:space-between; color:#6b7d87; font-size:12px; margin-top:-2px; }
+  .clock { flex:none; font-size:26px; font-weight:800; min-width:78px; text-align:right; font-variant-numeric:tabular-nums; }
+  .overlay { position:fixed; inset:0; background:rgba(28,38,48,.45); z-index:40; display:none; align-items:flex-end; justify-content:center; }
+  .overlay.open { display:flex; }
+  .sheet { background:#fff; width:100%; max-width:448px; max-height:92dvh; overflow-y:auto; border-radius:22px 22px 0 0; padding:18px 18px calc(20px + env(safe-area-inset-bottom)); }
+  .sheet h3 { margin:0 0 4px; font-size:21px; display:flex; align-items:center; gap:9px; }
+  .sheet h3 .cdot { width:20px; height:20px; border-radius:50%; border:1.5px solid #c4d0db; flex:none; }
+  .sheet h3 .cdot.ojisan { border-radius:3px; transform:rotate(45deg); background:#ff7a1a; }
+  .sheet .sub { color:#6b7d87; font-size:13px; margin-bottom:10px; }
+  .kv { font-size:14px; line-height:1.8; }
+  .kv b { color:#33506b; }
+  .sched { margin-top:8px; font-size:14px; }
+  .sched-row { display:flex; gap:10px; padding:6px 8px; border-bottom:1px solid #edf1f5; border-radius:8px; }
+  .sched-row .t { font-weight:800; min-width:52px; font-variant-numeric:tabular-nums; }
+  .sched-row.now { background:#e3eef7; }
+  .sheet-btns { display:flex; gap:8px; margin-top:16px; flex-wrap:wrap; }
+  .close-x { float:left; width:40px; height:40px; border-radius:50%; border:0; background:#eef3f6; font-size:18px; cursor:pointer; margin:0 10px 6px 0; }
+  label.f { display:block; font-size:13px; font-weight:800; color:#6b7d87; margin:12px 0 4px; }
+  input[type=text], textarea, select { width:100%; border:1.5px solid #cfdae4; border-radius:10px; padding:10px 12px; font-size:15px; font-family:inherit; background:#fff; color:#2b3a42; }
+  textarea { min-height:62px; resize:vertical; }
+  input[type=color] { width:64px; height:40px; border:1.5px solid #cfdae4; border-radius:10px; background:#fff; padding:2px; }
+  .edit-row { display:flex; gap:6px; align-items:center; margin-bottom:6px; }
+  .edit-row input[type=text].time { width:74px; flex:none; text-align:center; }
+  .edit-row select { flex:1.1; min-width:0; }
+  .edit-row input[type=text].act { flex:1.3; min-width:0; }
+  .edit-row .del { flex:none; width:38px; height:38px; border-radius:50%; border:0; background:#fdecec; color:#c93a3a; font-size:16px; cursor:pointer; }
+  .death-modal { align-items:center; padding:18px; }
+  .death-box { background:#241318; color:#f3e9ec; width:100%; max-width:448px; border-radius:22px; padding:24px 22px; border:1.5px solid #6e2b33; max-height:92dvh; overflow-y:auto; }
+  .death-box .dmeta { color:#c9a7ad; font-size:13px; margin-bottom:4px; }
+  .death-box .dtitle { font-size:25px; font-weight:800; color:#ff8f96; margin:0 0 6px; }
+  .death-box .dsub { color:#c9a7ad; font-size:13px; margin-bottom:14px; line-height:1.6; }
+  .death-box .dtext { font-size:16px; line-height:1.95; white-space:pre-wrap; min-height:96px; }
+  .death-box .btn-ghost { background:#3a232c; color:#f3e9ec; }
+  @media (max-width:400px) { .clock{font-size:22px;min-width:68px} .play{width:52px;height:52px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topclock">
+    <span class="t" id="topClock">12:00</span>
+    <span class="period" id="topPeriod">昼</span>
+    <span class="where">エアシップ内</span>
+  </div>
+  <button class="status-btn" id="statusBtn"></button>
+  <div id="noticeBox"></div>
+
+  <div class="card">
+    <div class="dayline">
+      <span class="daynum" id="dayNum">1日目</span>
+      <span class="event-badge" id="eventTitle"></span>
+      <div class="death-status" id="deathStatus"></div>
+      <div class="event-note" id="eventNote"></div>
+      <button class="btn btn-primary" id="nextDayBtn">次の日へ進む</button>
+      <span id="resetArea"></span>
+      <div class="day-note">何回死んでも、一応1日生き延びたことになる</div>
+    </div>
+  </div>
+
+  <div class="floors" id="floorTabs"></div>
+  <div class="mapbox" id="mapbox"></div>
+
+  <h2 class="sec">いまの様子</h2>
+  <div id="sceneList"></div>
+
+  <h2 class="sec">死亡ポイント</h2>
+  <div id="deathList"></div>
+
+  <h2 class="sec">乗船者</h2>
+  <div class="chips" id="crewChips"></div>
+
+  <details class="settings">
+    <summary>▶ 作品設定「少女争奪戦」</summary>
+    <div class="body">
+      <p>時間移動、というか全てをやり直す力を持ってる少女たち10人（全員ヤンデレ状態）と、ただの一般ヒゲおじさんのAmong Us的世界線。舞台は空を飛ぶクソデカ飛行機、エアシップ。</p>
+      <p>少女たちの目的は、おじさんを自分の嫁にすること。おじさんの目的は「なんの事件も起こさず」に、乗っている船を目的地まで到着させること。</p>
+      <p>巻き戻しのトリガーは、おじさんの死。少女たちは巻き戻しを薄く認識しているが、確実なところまでは分かっていない。おじさんは巻き戻しを「夢」としてしか覚えておらず、悪寒と悪夢だけが積み重なっていく。</p>
+      <p>おじさんは圧倒的善人で倫理観があり、どれだけ求愛されても少女たちに手を出さない。殺されても、少女たちを恨むことなく死を迎える。目的地に着く日は分からない。実質エンドレス。おじさんに勝ち目はない。</p>
+    </div>
+  </details>
+</div>
+
+<div class="timebar">
+  <div class="timebar-inner">
+    <div class="dp-row">
+      <span class="dp-label">● 死亡ポイント</span>
+      <span class="dp-sub">（二人きりになる時刻）</span>
+      <span id="dpChips" style="display:contents"></span>
+    </div>
+    <div class="slider-row">
+      <button class="play" id="playBtn" aria-label="再生">▶</button>
+      <div class="slider-box">
+        <div class="dp-dots" id="dpDots"></div>
+        <input type="range" id="timeSlider" min="420" max="1440" step="30" value="720">
+        <div class="ticks"><span>7時</span><span>12時</span><span>17時</span><span>22時</span><span>24時</span></div>
+      </div>
+      <div class="clock" id="clock">12:00</div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="sheetOverlay"><div class="sheet" id="sheetBox"></div></div>
+
+<div class="overlay death-modal" id="deathOverlay">
+  <div class="death-box">
+    <div class="dmeta" id="deathMeta"></div>
+    <p class="dtitle">おじさん、死亡</p>
+    <div class="dsub" id="deathSub"></div>
+    <div class="dtext" id="deathText"></div>
+    <div class="sheet-btns">
+      <button class="btn btn-ghost" id="anotherDeathBtn">別の死に方</button>
+      <button class="btn btn-danger" id="rewindBtn">朝7時に巻き戻る</button>
+      <button class="btn btn-ghost" id="deathCloseBtn">このまま見る</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ===== 部屋（エアシップ上面図、SVG座標 400x716） ===== */
+const FLOORS = [
+  { id:"deck", name:"甲板" }, { id:"floor2", name:"2階" }, { id:"floor1", name:"1階" },
+];
+const ROOMS = [
+  { id:"deck",       name:"前部甲板",       floor:"deck", x:112, y:48,  w:176, h:138 },
+  { id:"bridge",     name:"船橋",           floor:"deck", x:86,  y:200, w:228, h:108 },
+  { id:"stern-deck", name:"後部甲板",       floor:"deck", x:100, y:322, w:200, h:148 },
+  { id:"lookout",    name:"見張り台",       floor:"deck", x:132, y:484, w:136, h:98 },
+  { id:"dining",      name:"食堂",           floor:"floor2", x:58,  y:62,  w:174, h:118 },
+  { id:"kitchen",     name:"厨房",           floor:"floor2", x:240, y:62,  w:102, h:118 },
+  { id:"girls-cabin", name:"少女たちの船室", floor:"floor2", x:58,  y:194, w:138, h:148 },
+  { id:"ojisan-room", name:"おじさんの部屋", floor:"floor2", x:204, y:194, w:138, h:148 },
+  { id:"medical",     name:"医務室",         floor:"floor2", x:58,  y:356, w:138, h:108 },
+  { id:"bath",        name:"浴室",           floor:"floor2", x:204, y:356, w:138, h:108 },
+  { id:"lounge",      name:"談話室",         floor:"floor2", x:88,  y:478, w:224, h:104 },
+  { id:"fridge",  name:"冷蔵庫", floor:"floor1", x:58,  y:62,  w:90,  h:108 },
+  { id:"storage", name:"倉庫",   floor:"floor1", x:156, y:62,  w:90,  h:108 },
+  { id:"laundry", name:"洗濯室", floor:"floor1", x:254, y:62,  w:88,  h:108 },
+  { id:"cargo",   name:"貨物室", floor:"floor1", x:58,  y:184, w:284, h:138 },
+  { id:"engine",  name:"機関室", floor:"floor1", x:78,  y:336, w:244, h:138 },
+  { id:"fuel",    name:"燃料庫", floor:"floor1", x:112, y:488, w:176, h:94 },
+];
+const roomById = id => ROOMS.find(r => r.id === id) || ROOMS[0];
+const floorName = id => (FLOORS.find(f => f.id === id) || {}).name || id;
+
+/* ===== 初期キャラクター ===== schedule: [開始分, 部屋ID, 行動] */
+const INITIAL_CHARACTERS = [
+  { slug:"maria", name:"マリア", age:"18歳", color:"#d9a05b", love:"", stance:"殺さない派",
+    appearance:"美しく、少女達の中で特に大人びている。白いロングスカート、飴色のボブヘアー。",
+    note:"少女たちの中で特に大人びている。",
+    deathPatterns:[
+      "その場では殺されない。マリアに部屋へ入り込まれ、夜ごと「大人同士の話」を聞かされ続ける。眠れない夜が重なり、数日後の朝、心臓が止まった状態で見つかる。",
+      "逃げ場のない船内で、食事も休憩もマリアの隣で過ごすよう仕向けられる。食べられず、眠れず、体重が落ちていき、やがて倒れて戻らない。",
+      "拒み続けるほど、迫り方は静かで執拗になる。誰にも相談できず、悪夢と悪寒が重なって、ある夜、呼吸が止まる。",
+      "マリアは手を下さない。ただ他の少女を近づけず、おじさんの生活の全てを握る。孤立と不眠の果てに衰弱し、巻き戻しは数日遅れて来る。"],
+    schedule:[[0,"girls-cabin","就寝"],[420,"dining","朝食"],[510,"kitchen","厨房の手伝い"],[630,"deck","甲板で読書"],[720,"dining","昼食"],[810,"lounge","談話室で読書"],[930,"deck","甲板で読書"],[990,"engine","機関室の前で待つ"],[1080,"dining","夕食"],[1230,"bath","入浴"],[1290,"girls-cabin","就寝準備"],[1350,"girls-cabin","就寝"]] },
+  { slug:"yuki", name:"ユキ", age:"19歳", color:"#e8eef2", love:"閉じ込める", stance:"殺さない派",
+    appearance:"真っ白なロングヘア、雪色の肌。囁く声が小さい。",
+    note:"船の冷蔵庫を改造して、おじさん専用の部屋を作っている。",
+    deathPatterns:[
+      "冷蔵庫の専用部屋に閉じ込められ、数時間かけて体温を奪われる。囁きは最後まで聞こえていたが、震えが止まった頃には意識もなかった。",
+      "毛布にくるまれても、冷気は止まらない。ユキが扉を開けた時、おじさんはもう目覚めなかった。ユキはしばらく、その隣で囁き続けていた。",
+      "専用部屋の温度を下げすぎたユキの傍で、低体温のまま心臓が止まる。ユキ本人は、眠っているだけだと思っていた。",
+      "閉じ込められたまま食事も水も届かず、寒さの中で衰弱していく。扉の向こうの囁きだけが、最後まで途切れなかった。"],
+    schedule:[[0,"girls-cabin","就寝"],[390,"fridge","冷蔵庫の改造作業"],[480,"dining","朝食"],[540,"fridge","冷蔵庫で待機"],[600,"girls-cabin","船室でくつろぐ"],[720,"dining","昼食"],[810,"fridge","冷蔵庫で待機"],[990,"dining","お茶を飲む"],[1080,"dining","夕食"],[1170,"fridge","冷蔵庫の改造作業"],[1290,"girls-cabin","就寝準備"],[1350,"girls-cabin","就寝"]] },
+  { slug:"hibana", name:"ヒバナ", age:"18歳", color:"#e5484d", love:"燃やす", stance:"殺す派",
+    appearance:"赤いツインテール、腕に火傷跡。",
+    note:"おじさんを取られたら船ごと燃やす。口が悪いツンデレ。",
+    deathPatterns:[
+      "取られるくらいならと、機関室に火を放たれる。おじさんは煙に巻かれ、逃げ道を塞がれたまま焼死する。船も無事では済まない。",
+      "燃料庫の前で「一緒に燃えよう」と告げられ、爆発に巻き込まれる。巻き戻しが来るまで、熱だけが残っていた。",
+      "甲板で他の少女と話していたところを見られ、ヒバナの嫉妬が放火に変わる。おじさんは少女をかばって、火の中に残る。",
+      "機関室に閉じ込められ、外から火を点けられる。扉を叩く音は、やがて止んだ。"],
+    schedule:[[0,"girls-cabin","就寝"],[450,"dining","朝食"],[570,"engine","機関室をうろつく"],[660,"stern-deck","後部甲板で休憩"],[720,"dining","昼食"],[810,"deck","甲板でおじさんを待つ"],[930,"fuel","燃料庫の前で何か考える"],[1050,"engine","機関室をうろつく"],[1080,"dining","夕食"],[1200,"bath","入浴"],[1290,"girls-cabin","就寝準備"],[1350,"girls-cabin","就寝"]] },
+  { slug:"mizuki", name:"ミズキ", age:"20歳", color:"#3e7cb1", love:"観察", stance:"殺す派",
+    appearance:"青いショートヘア、眼鏡。",
+    note:"おじさんの行動を全部記録して、巻き戻しの法則を理解しかけている。",
+    deathPatterns:[
+      "巻き戻しの法則を確かめるため、ミズキに殺される。死の直前まで、脈と時刻を記録されていた。",
+      "記録ノートの「実験47」が実行される。抵抗は想定内として処理され、結果だけが丁寧に書き残される。",
+      "「死ぬ瞬間も記録したい」と告げられ、観察の果てに殺される。ミズキの表情は、最後まで研究者のものだった。",
+      "巻き戻るまでの時間を測るため、殺されてからも傍で観察され続ける。目覚めた時、その記録だけが悪夢として残る。"],
+    schedule:[[0,"girls-cabin","就寝"],[420,"dining","朝食"],[510,"girls-cabin","船室でくつろぐ"],[600,"stern-deck","星を眺める"],[720,"dining","昼食"],[810,"stern-deck","後部甲板で休憩"],[960,"deck","観察"],[1020,"engine","おじさんの観察記録"],[1080,"dining","夕食"],[1170,"bath","入浴"],[1290,"girls-cabin","就寝準備"],[1350,"girls-cabin","就寝"]] },
+  { slug:"sakura", name:"サクラ", age:"18歳", color:"#f2a7bb", love:"嫁入り", stance:"殺さない派",
+    appearance:"ピンクのボブ、和服風。",
+    note:"婚礼衣装を船に持ち込んでいる。",
+    deathPatterns:[
+      "その場では殺されない。婚礼衣装のサクラに部屋を占拠され、式の真似事を夜ごと強いられる。眠れない日々が重なり、数日後に倒れて戻らない。",
+      "食堂を式場にされ、少女たちの前で誓いを迫られる。拒むことも逃げることもできず、食事が喉を通らなくなっていく。衰弱は、ゆっくり進んだ。",
+      "指輪をはめられたまま、船内のどこへ行くにもサクラが付いてくる。休む場所を失い、不眠と疲労で心臓が止まる。",
+      "サクラは手を下さない。ただ「妻」として生活の全てに入り込み、おじさんを孤立させる。巻き戻しは、数日遅れて来る。"],
+    schedule:[[0,"girls-cabin","就寝"],[420,"kitchen","朝食の手伝い"],[450,"dining","朝食"],[570,"stern-deck","式の相談を持ちかける"],[720,"dining","昼食"],[840,"girls-cabin","婚礼衣装の手入れ"],[930,"kitchen","食事の手伝い"],[990,"engine","式の相談を持ちかける"],[1020,"kitchen","夕食の仕込み"],[1080,"dining","夕食"],[1200,"bath","入浴"],[1320,"girls-cabin","就寝準備"],[1350,"girls-cabin","就寝"]] },
+  { slug:"chloe", name:"クロエ", age:"19歳", color:"#3a3a44", love:"死体ライフ", stance:"殺す派",
+    appearance:"黒いロングヘア、ゴスロリ。笑顔が穏やか。",
+    note:"おじさんを殺してから一緒に暮らすのが理想。",
+    deathPatterns:[
+      "穏やかな笑顔のまま殺され、貨物室で「二人暮らし」が始まる。死体と過ごす間、巻き戻りは遅れる。",
+      "医務室の薬で眠らされ、そのまま目覚めない。クロエは隣に寝床を作り、朝の挨拶を続けていた。",
+      "「死んだら、ずっと一緒だね」と微笑まれ、静かに殺される。抵抗の跡も、恨みの言葉も残らなかった。",
+      "殺された後も、食事の席に座らされ、話しかけられ続ける。少女たちが見つけるまで、周回は終わらない。"],
+    schedule:[[0,"girls-cabin","就寝"],[420,"dining","朝食"],[570,"stern-deck","穏やかに微笑んで付いて行く"],[630,"deck","甲板で風に吹かれる"],[720,"dining","昼食"],[870,"cargo","貨物室で何かを探す"],[960,"lookout","穏やかに微笑んで付いて行く"],[990,"medical","医務室で薬品の確認"],[1080,"dining","夕食"],[1200,"stern-deck","後部甲板で微笑む"],[1290,"girls-cabin","就寝準備"],[1350,"girls-cabin","就寝"]] },
+  { slug:"aoi", name:"アオイ", age:"18歳", color:"#5da05d", love:"世話", stance:"殺さない派",
+    appearance:"緑の三つ編み、作業着。",
+    note:"おじさんの食事と洗濯を全部やる。弱々しいけど邪魔する子には容赦ない。",
+    deathPatterns:[
+      "世話の名目で食事に薬を盛られ続ける。量が少しずつ増え、ある夜、呼吸が浅くなったまま目覚めない。",
+      "食事も洗濯も全てアオイに握られ、薬入りの食事を断る方法を失う。眠りが深くなりすぎて、そのまま戻らない。",
+      "弱々しい笑顔で出されるお茶を、疑いながらも飲み続ける。蓄積した薬が、やがて心臓を止める。",
+      "アオイは殺すつもりではなかった。ただ、眠っているおじさんの傍にいたかった。目覚めないことに気づくまで、時間がかかりすぎた。"],
+    schedule:[[0,"girls-cabin","就寝"],[330,"kitchen","朝食の仕込み"],[450,"dining","朝食を配る"],[540,"laundry","おじさんの洗濯"],[630,"kitchen","食事の仕込み"],[720,"dining","昼食を配る"],[840,"deck","甲板で風に吹かれる"],[960,"girls-cabin","船室でくつろぐ"],[990,"laundry","洗濯物を畳む"],[1020,"kitchen","夕食の仕込み"],[1080,"dining","夕食を配る"],[1170,"stern-deck","後部甲板で昼寝"],[1320,"girls-cabin","就寝準備"],[1350,"girls-cabin","就寝"]] },
+  { slug:"rin", name:"リン", age:"20歳", color:"#c0c8d0", love:"護衛", stance:"護衛",
+    appearance:"銀髪ポニーテール、軍服風。規律に厳しい。",
+    note:"おじさんを守るために他の少女を殺す。本人は殺さない。",
+    deathPatterns:[
+      "リン本人は殺さない。他の少女たちと戦ってリンが倒れ、おじさんは連れ去られた先で殺される。",
+      "護衛のリンが食堂で囲まれて倒れる。その隙に、おじさんは誰のものにもならないまま殺された。",
+      "夜間、見張りのリンが背後から襲われて倒れる。おじさんの部屋に忍び込んだ少女が、朝の前に終わらせる。",
+      "リンが少女二人を退けた直後、三人目がおじさんを奪う。リンが駆けつけた時には、もう巻き戻しが始まっていた。"],
+    schedule:[[0,"lookout","夜間見張り"],[180,"girls-cabin","仮眠"],[360,"deck","朝の巡回"],[420,"dining","朝食"],[570,"lookout","見張り"],[720,"dining","昼食"],[840,"deck","護衛"],[900,"stern-deck","後部甲板で昼寝"],[990,"deck","巡回"],[1080,"dining","夕食"],[1200,"ojisan-room","おじさんの部屋の前で警戒"],[1380,"lookout","夜間見張り"]] },
+  { slug:"momo", name:"モモ", age:"18歳", color:"#ffb3a0", love:"捕食", stance:"殺す派",
+    appearance:"桃色のツインお団子、甘い匂い。一番幼く見える。",
+    note:"おじさんを食べるのが愛。",
+    deathPatterns:[
+      "捕食される。腹の中にいる間は巻き戻らず、周回はモモの消化が終わるまで続く。",
+      "厨房で襲われ、抵抗も届かないまま食べられる。甘い匂いだけが、最後の記憶になる。",
+      "眠っている間に捕食され、目覚めることはない。少女たちがモモを殺すまで、おじさんは戻ってこない。",
+      "「おいしそう」という言葉の意味を理解した時には、もう遅かった。腹の中で、悪夢だけが続いていた。"],
+    schedule:[[0,"girls-cabin","就寝"],[420,"dining","朝食"],[540,"deck","甲板で遊ぶ"],[600,"kitchen","つまみ食い"],[720,"dining","昼食"],[840,"deck","甘い匂いを漂わせて付いて行く"],[960,"stern-deck","星を眺める"],[1080,"dining","夕食"],[1170,"bath","入浴"],[1320,"girls-cabin","就寝準備"],[1350,"girls-cabin","就寝"]] },
+  { slug:"setsuna", name:"セツナ", age:"19歳", color:"#8e6cc8", love:"手篭め", stance:"殺す派",
+    appearance:"紫のミディアムヘア、包帯。普段は大人しい。",
+    note:"寝込みを襲う担当。",
+    deathPatterns:[
+      "寝込みを襲われ、抵抗も届かないまま殺される。朝の光を見ることはなかった。",
+      "深夜、枕元に立つセツナに気づいた時には、もう逃げ道がなかった。そのまま朝を迎える前に殺される。",
+      "昼寝中に襲われ、目覚めた時には手遅れだった。セツナは普段通り、大人しい顔をしていた。",
+      "包帯の少女に部屋へ入り込まれ、夜通し拘束された末に殺される。恨みの言葉は、最後までなかった。"],
+    schedule:[[30,"ojisan-room","寝込みを襲う（未遂）"],[120,"girls-cabin","起きている"],[420,"dining","朝食"],[570,"stern-deck","静かに付いて行く"],[600,"lounge","談話室で談笑"],[720,"dining","昼食"],[810,"girls-cabin","昼寝"],[960,"lookout","静かに付いて行く"],[990,"deck","遠くを眺める"],[1080,"dining","夕食"],[1200,"girls-cabin","起きている"],[1410,"girls-cabin","就寝"]] },
+  { slug:"ojisan", name:"おじさん", age:"", color:"#8a6d4b", love:"", stance:"", isOjisan:true,
+    appearance:"一般ヒゲおじさん。",
+    note:"圧倒的善人で倫理観があり、少女たちに手を出さない。自己肯定感はある程度低い。目的は「なんの事件も起こさず」に船を目的地まで到着させること。巻き戻しは夢としてしか覚えていない。",
+    deathPatterns:[],
+    schedule:[[0,"ojisan-room","就寝"],[420,"bridge","朝の見回り"],[450,"dining","朝食"],[540,"stern-deck","後部甲板の見回り"],[630,"laundry","洗濯物の確認"],[720,"engine","機関の点検"],[780,"dining","遅い昼食"],[840,"deck","甲板の掃除"],[900,"lookout","見張り台の確認"],[930,"fridge","冷蔵庫の確認"],[990,"engine","機関の点検"],[1110,"dining","夕食"],[1200,"bridge","夜の航路確認"],[1290,"ojisan-room","読書"],[1380,"ojisan-room","就寝"]] },
+];
+
+const DAY_EVENTS = [
+  { title:"風の強い日", note:"甲板では立っているのもやっとで、少女たちの髪が風に煽られている。" },
+  { title:"補給物資の整理日", note:"倉庫と貨物室の出入りが増え、誰がどこにいるか分かりにくい。" },
+  { title:"大掃除の日", note:"船内のあちこちで掃除が始まり、おじさんは逃げ場を探している。" },
+  { title:"機関の定期点検", note:"機関室に人の出入りが多く、おじさんは朝から忙しそうにしている。" },
+  { title:"食料庫の棚卸し", note:"冷蔵庫と厨房を行き来する少女が増え、食堂は落ち着かない。" },
+  { title:"穏やかな航海日", note:"雲の上は静かで、風も優しい。平和な一日になるはずだった。" },
+  { title:"雨模様", note:"窓の外は灰色で、甲板に出る者は少ない。船内は湿った空気で満ちている。" },
+  { title:"目的地まであと少し", note:"誰も信じていないが、船内放送はそう言った。少女たちの目つきが変わっている。" },
+  { title:"洗濯日和", note:"甲板に洗濯物が干され、少女たちが交代で様子を見に来ている。" },
+  { title:"医務室の整理", note:"薬品の棚卸しで、医務室の鍵が一日中開いたままになっている。" },
+  { title:"船内放送が故障中", note:"呼び出しが届かず、少女たちは直接おじさんを探し回っている。" },
+  { title:"星がよく見える夜", note:"昼のうちから、後部甲板に集まる少女が多い。" },
+];
+
+/* ===== 状態 ===== */
+const LS_KEY = "shojo-sodatsusen-map-v1";
+const clone = o => JSON.parse(JSON.stringify(o));
+function initialState() {
+  return {
+    characters: clone(INITIAL_CHARACTERS),
+    dayNumber: 1,
+    event: clone(DAY_EVENTS[5]),
+    loopsToday: 0,
+    totalDeaths: 0,
+  };
+}
+let state;
+try {
+  const raw = localStorage.getItem(LS_KEY);
+  state = raw ? JSON.parse(raw) : initialState();
+  if (!state.characters || !state.characters.length) state = initialState();
+} catch (e) { state = initialState(); }
+function save() { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {} }
+
+let currentMinute = 720;
+let currentFloor = "floor2";
+let playing = false;
+let playTimer = null;
+let notice = "";
+let resetConfirm = false;
+let lastDeathKey = null;
+let currentDeath = null; /* {girl, start, end, roomId, text} */
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = m => Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0");
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const ojisan = () => state.characters.find(c => c.isOjisan) || state.characters[state.characters.length - 1];
+const girls = () => state.characters.filter(c => !c.isOjisan);
+
+function entryAt(ch, minute) {
+  const s = [...ch.schedule].sort((a, b) => a[0] - b[0]);
+  let cur = s[s.length - 1];
+  for (const e of s) { if (e[0] <= minute) cur = e; else break; }
+  return cur;
+}
+function roomAt(ch, minute) { return entryAt(ch, minute)[1]; }
+function occupants(roomId, minute) {
+  return state.characters.filter(c => roomAt(c, minute) === roomId);
+}
+/* 死亡ポイント: 7:00-24:00で、おじさんと同室の少女がちょうど1人の区間 */
+function deathPoints() {
+  const oj = ojisan();
+  const bounds = new Set([420, 1440]);
+  state.characters.forEach(c => c.schedule.forEach(e => { if (e[0] > 420 && e[0] < 1440) bounds.add(e[0]); }));
+  const sorted = [...bounds].sort((a, b) => a - b);
+  const points = [];
+  for (let i = 0; i < sorted.length - 1; i++) {
+    const start = sorted[i], end = sorted[i + 1];
+    const roomId = roomAt(oj, start);
+    const withGirls = girls().filter(g => roomAt(g, start) === roomId);
+    if (withGirls.length === 1) {
+      const g = withGirls[0];
+      const last = points[points.length - 1];
+      if (last && last.girl.slug === g.slug && last.roomId === roomId && last.end === start) last.end = end;
+      else points.push({ girl: g, start, end, roomId });
+    }
+  }
+  return points;
+}
+function periodLabel(m) {
+  if (m < 300) return "深夜"; if (m < 420) return "明け方"; if (m < 660) return "朝";
+  if (m < 840) return "昼"; if (m < 1020) return "午後"; if (m < 1140) return "夕方"; return "夜";
+}
+
+/* ===== 情景文 ===== */
+function sceneDescription(room, occ, minute) {
+  const oj = ojisan();
+  const hasOj = occ.some(c => c.isOjisan);
+  const gs = occ.filter(c => !c.isOjisan);
+  if (hasOj && gs.length === 1) {
+    const g = gs[0];
+    if (g.stance === "護衛") return g.name + "がおじさんの傍で警戒している。守られているはずなのに、空気は張り詰めている。";
+    if (g.stance === "殺さない派") return g.name + "とおじさんが二人きり。静かな時間が、少しずつおじさんを削っていく。";
+    return g.name + "とおじさんが二人きり。誰も止める者はいない。";
+  }
+  if (room.id === "dining") {
+    if (gs.length >= 4) return "談笑しているが、腹の探り合いをしている。おじさんの席だけは、誰も譲らない。";
+    if (hasOj) return "おじさんの周りに視線が集まっている。食事は進んでいない。";
+    return "食器の音だけが響いている。誰かがおじさんの話を始めると、空気が変わる。";
+  }
+  if (room.id === "fridge") return "冷気が漂い、改造された専用部屋の扉が見える。ここはユキの領分だ。";
+  if (room.id === "engine") return "機関の音が低く響いている。油の匂いと熱気で、長くはいられない。";
+  if (room.id === "fuel") return "燃料の匂いが強い。火気厳禁の札が、誰かに剥がされかけている。";
+  if (room.id === "cargo") return "積み荷の影が多く、誰かが隠れていても分からない。";
+  if (room.id === "storage") return "補給物資が積まれ、棚の影に何かが置かれている。";
+  if (room.id === "medical") return "薬品棚が並んでいる。鍵は、掛かっていない。";
+  if (room.id === "kitchen") return "包丁の音と、甘い匂い。誰の分の食事かは、聞かない方がいい。";
+  if (room.id === "bath") return "湯気が満ちている。長湯の気配がする。";
+  if (room.id === "laundry") return "洗濯物の山。おじさんのシャツだけ、丁寧に畳まれている。";
+  if (room.id === "lounge") return "穏やかな談笑の声。内容は、穏やかではない。";
+  if (room.id === "girls-cabin") return "少女たちの船室。ベッドの数より、視線の方が多い。";
+  if (room.id === "ojisan-room") return "おじさんの部屋。鍵はあるが、効いた試しがない。";
+  if (room.id === "bridge") return "航路を確認する場所。目的地までの距離は、誰も教えてくれない。";
+  if (room.id === "lookout") return "見張り台。雲海が広がり、逃げ場のなさがよく見える。";
+  if (room.id === "stern-deck") return minute >= 1080 ? "後部甲板。星がよく見える。誰かと二人で見るには、相手が多すぎる。" : "後部甲板。風が強く、声は届きにくい。";
+  if (room.id === "deck") return "前部甲板。雲の上を進む船の先端で、風が髪を煽っている。";
+  return "静かな部屋だ。";
+}
+
+/* ===== 描画 ===== */
+function render() {
+  const oj = ojisan();
+  const ojRoom = roomById(roomAt(oj, currentMinute));
+  const withGirls = girls().filter(g => roomAt(g, currentMinute) === ojRoom.id);
+  const points = deathPoints();
+
+  $("topClock").textContent = fmt(currentMinute);
+  $("topPeriod").textContent = periodLabel(currentMinute);
+  $("clock").textContent = fmt(currentMinute);
+  $("timeSlider").value = currentMinute;
+
+  const sb = $("statusBtn");
+  if (withGirls.length === 1) {
+    sb.className = "status-btn danger";
+    sb.textContent = "⚠ " + withGirls[0].name + "とおじさんが" + floorName(ojRoom.floor) + "・" + ojRoom.name + "で二人きり";
+  } else if (withGirls.length >= 2) {
+    sb.className = "status-btn warn";
+    sb.textContent = "おじさんの周りに少女が" + withGirls.length + "人（" + floorName(ojRoom.floor) + "・" + ojRoom.name + "）";
+  } else {
+    sb.className = "status-btn";
+    sb.textContent = "おじさんは今ひとり（" + floorName(ojRoom.floor) + "・" + ojRoom.name + "）";
+  }
+  sb.onclick = () => { currentFloor = ojRoom.floor; render(); };
+
+  $("noticeBox").innerHTML = notice ? '<div class="notice">' + esc(notice) + "</div>" : "";
+  $("dayNum").textContent = state.dayNumber + "日目";
+  $("eventTitle").textContent = state.event.title;
+  $("deathStatus").textContent = state.loopsToday > 0
+    ? "この日、" + state.loopsToday + "回死んで巻き戻った（通算" + state.totalDeaths + "回）"
+    : (state.totalDeaths > 0 ? "通算" + state.totalDeaths + "回死んで巻き戻った" : "まだ死んでいない");
+  $("eventNote").textContent = state.event.note;
+  $("resetArea").innerHTML = state.dayNumber > 1 || state.totalDeaths > 0
+    ? (resetConfirm
+        ? '<button class="btn btn-danger" id="resetYes">戻す</button> <button class="btn btn-ghost" id="resetNo">やめる</button>'
+        : '<button class="btn btn-ghost" id="resetBtn">最初の日に戻す</button>')
+    : "";
+  const rb = $("resetBtn"); if (rb) rb.onclick = () => { resetConfirm = true; render(); };
+  const ry = $("resetYes"); if (ry) ry.onclick = resetVoyage;
+  const rn = $("resetNo"); if (rn) rn.onclick = () => { resetConfirm = false; render(); };
+
+  /* 階タブ */
+  $("floorTabs").innerHTML = FLOORS.map(f => {
+    const cnt = state.characters.filter(c => roomById(roomAt(c, currentMinute)).floor === f.id).length;
+    const hasOj = ojRoom.floor === f.id;
+    return '<button class="floor-tab' + (currentFloor === f.id ? " active" : "") + '" data-floor="' + f.id + '">'
+      + f.name + '<span class="cnt">' + cnt + '人</span>' + (hasOj ? '<span class="odia">◆</span>' : "") + "</button>";
+  }).join("");
+  document.querySelectorAll(".floor-tab").forEach(b => b.onclick = () => { currentFloor = b.dataset.floor; render(); });
+
+  renderMap(points);
+  renderScene();
+  renderDeathList(points);
+  renderCrew();
+  renderTimebar(points);
+}
+
+function renderMap(points) {
+  const oj = ojisan();
+  const dangerRoom = (() => {
+    const r = roomAt(oj, currentMinute);
+    return girls().filter(g => roomAt(g, currentMinute) === r).length === 1 ? r : null;
+  })();
+  const rooms = ROOMS.filter(r => r.floor === currentFloor);
+  let svg = '<svg viewBox="0 0 400 716" role="img" aria-label="エアシップ上面図">';
+  /* 半透明の船体（機首が上、尾翼が下） */
+  svg += '<path d="M200,14 C292,60 352,190 352,360 C352,520 300,640 238,690 L246,706 L200,688 L154,706 L162,690 C100,640 48,520 48,360 C48,190 108,60 200,14 Z" fill="rgba(255,255,255,0.42)" stroke="rgba(255,255,255,0.85)" stroke-width="3"/>';
+  svg += '<path d="M200,14 C292,60 352,190 352,360 C352,520 300,640 238,690" fill="none" stroke="rgba(107,125,135,0.35)" stroke-width="1.5"/>';
+  for (const room of rooms) {
+    const danger = room.id === dangerRoom;
+    svg += '<rect x="' + room.x + '" y="' + room.y + '" width="' + room.w + '" height="' + room.h + '" rx="10" fill="rgba(255,255,255,0.94)" stroke="' + (danger ? "#e5484d" : "#b9c7d4") + '" stroke-width="' + (danger ? 3 : 1.5) + '"/>';
+    svg += '<text x="' + (room.x + 9) + '" y="' + (room.y + 19) + '" font-size="12" font-weight="700" fill="#6b7d87">' + esc(room.name) + "</text>";
+    const occ = occupants(room.id, currentMinute);
+    const cols = Math.max(1, Math.floor((room.w - 16) / 52));
+    occ.forEach((ch, i) => {
+      const col = i % cols, row = Math.floor(i / cols);
+      const cx = room.x + 30 + col * 52;
+      const cy = room.y + 46 + row * 44;
+      const isDangerGirl = danger && !ch.isOjisan;
+      svg += '<g class="dotg" data-slug="' + esc(ch.slug) + '" transform="translate(' + cx + "," + cy + ')">';
+      svg += '<circle r="20" fill="transparent"/>';
+      if (ch.isOjisan) {
+        svg += '<polygon points="0,-11 11,0 0,11 -11,0" fill="#ff7a1a" stroke="#fff" stroke-width="2"/>';
+      } else {
+        svg += '<circle r="8" fill="' + esc(ch.color) + '" stroke="' + (isDangerGirl ? "#e5484d" : "#fff") + '" stroke-width="2"' + (isDangerGirl ? ' class="pulse"' : "") + "/>";
+      }
+      svg += '<text y="24" text-anchor="middle">' + esc(ch.name) + "</text></g>";
+    });
+  }
+  svg += "</svg>";
+  $("mapbox").innerHTML = svg;
+  document.querySelectorAll(".dotg").forEach(g => g.onclick = () => openDetail(g.dataset.slug));
+}
+
+function renderScene() {
+  const rooms = ROOMS.filter(r => r.floor === currentFloor);
+  const oj = ojisan();
+  let html = "";
+  for (const room of rooms) {
+    const occ = occupants(room.id, currentMinute);
+    if (!occ.length) continue;
+    const danger = occ.some(c => c.isOjisan) && occ.filter(c => !c.isOjisan).length === 1;
+    html += '<div class="card scene-card' + (danger ? " danger" : "") + '">';
+    html += '<div class="scene-room">' + esc(room.name) + "</div>";
+    html += '<div class="scene-chips">' + occ.map(c =>
+      '<span class="scene-chip"><span class="cdot' + (c.isOjisan ? " ojisan" : "") + '" style="background:' + (c.isOjisan ? "" : esc(c.color)) + '"></span>' + esc(c.name) + "</span>"
+    ).join("") + "</div>";
+    html += '<div class="scene-desc">' + esc(sceneDescription(room, occ, currentMinute)) + "</div>";
+    html += '<div class="scene-acts">' + occ.map(c => esc(c.name) + "：" + esc(entryAt(c, currentMinute)[2])).join("<br>") + "</div>";
+    html += "</div>";
+  }
+  $("sceneList").innerHTML = html || '<div class="card empty-note">この階には誰もいない。</div>';
+}
+
+function renderDeathList(points) {
+  if (!points.length) {
+    $("deathList").innerHTML = '<div class="card empty-note">今日は二人きりになる時刻がない。おじさんは生き延びられるかもしれない。</div>';
+    return;
+  }
+  $("deathList").innerHTML = points.map((p, i) => {
+    const room = roomById(p.roomId);
+    return '<div class="card death-card" data-i="' + i + '">'
+      + '<div class="death-head"><span class="reddot">●</span><span class="death-time">' + fmt(p.start) + '</span>'
+      + '<span class="death-who">' + esc(p.girl.name) + 'と二人きり</span>'
+      + '<span class="death-where">' + floorName(room.floor) + "・" + esc(room.name) + "〜" + fmt(p.end) + "</span></div>"
+      + '<div class="stance">' + esc(p.girl.stance || "") + "</div></div>";
+  }).join("");
+  document.querySelectorAll(".death-card").forEach(el => el.onclick = () => gotoDeath(points[Number(el.dataset.i)]));
+}
+
+function renderCrew() {
+  $("crewChips").innerHTML = state.characters.map(c => {
+    const room = roomById(roomAt(c, currentMinute));
+    return '<button class="chip" data-slug="' + esc(c.slug) + '">'
+      + '<span class="cdot' + (c.isOjisan ? " ojisan" : "") + '" style="background:' + (c.isOjisan ? "" : esc(c.color)) + '"></span>'
+      + esc(c.name) + '<span class="where">' + floorName(room.floor) + "・" + esc(room.name) + "</span></button>";
+  }).join("") + '<button class="chip add" id="addCharBtn">＋ キャラ追加</button>';
+  document.querySelectorAll("#crewChips .chip[data-slug]").forEach(b => b.onclick = () => openDetail(b.dataset.slug));
+  $("addCharBtn").onclick = openAdd;
+}
+
+function renderTimebar(points) {
+  $("dpChips").innerHTML = points.map((p, i) =>
+    '<button class="dp-chip' + (currentMinute >= p.start && currentMinute < p.end ? " active" : "") + '" data-i="' + i + '">'
+    + fmt(p.start) + " " + esc(p.girl.name) + "</button>").join("");
+  document.querySelectorAll(".dp-chip").forEach(b => b.onclick = () => gotoDeath(points[Number(b.dataset.i)]));
+  $("dpDots").innerHTML = points.map((p, i) => {
+    const left = (p.start - 420) / (1440 - 420) * 100;
+    const width = Math.max(2, (p.end - p.start) / (1440 - 420) * 100);
+    return '<span class="dp-line" style="left:' + left + "%;width:" + width + '%"></span>'
+      + '<button class="dp-dot" data-i="' + i + '" style="left:' + left + '%" aria-label="死亡ポイント ' + fmt(p.start) + '"></button>';
+  }).join("");
+  document.querySelectorAll(".dp-dot").forEach(b => b.onclick = () => gotoDeath(points[Number(b.dataset.i)]));
+}
+
+/* ===== 死亡パターン生成 ===== */
+const DEATH_FRAGMENTS = {
+  "閉じ込める": {
+    mid: ["冷蔵庫の専用部屋に閉じ込められ、扉の向こうから小さな囁きが続いた。寒さの中で体温が少しずつ奪われていく。",
+          "専用部屋の温度が下げられ、毛布一枚では足りなかった。震えが止まった頃、意識も遠のいていた。",
+          "閉じ込められたまま、水も食事も届かなかった。冷気と空腹の中で、衰弱だけが進んでいった。"],
+    end: ["ユキが扉を開けた時、おじさんはもう目覚めなかった。", "囁きは最後まで途切れなかった。", "ユキはしばらく、眠っていると思っていた。"] },
+  "燃やす": {
+    mid: ["取られるくらいならと、火が放たれた。煙に巻かれ、逃げ道を塞がれたまま焼死する。",
+          "「一緒に燃えよう」と告げられ、炎に巻き込まれた。熱だけが、巻き戻しまで残っていた。",
+          "嫉妬が放火に変わり、おじさんは少女をかばって火の中に残った。"],
+    end: ["船も無事では済まなかった。", "扉を叩く音は、やがて止んだ。", "ヒバナの腕の火傷跡が、また増えた。"] },
+  "観察": {
+    mid: ["巻き戻しの法則を確かめるため、殺された。死の直前まで、脈と時刻を記録されていた。",
+          "記録ノートの実験が実行された。抵抗は想定内として処理され、結果だけが書き残された。",
+          "「死ぬ瞬間も記録したい」と告げられ、観察の果てに殺された。"],
+    end: ["ミズキの表情は、最後まで研究者のものだった。", "目覚めた時、その記録だけが悪夢として残った。", "ノートには、丁寧な字で時刻が並んでいた。"] },
+  "嫁入り": {
+    mid: ["婚礼衣装のサクラに部屋を占拠され、式の真似事を夜ごと強いられた。眠れない日々が重なっていく。",
+          "指輪をはめられたまま、どこへ行くにも付いてこられた。休む場所を失い、不眠と疲労が積み重なった。",
+          "「妻」として生活の全てに入り込まれ、孤立の中で食事が喉を通らなくなっていった。"],
+    end: ["数日後、倒れて戻らなかった。", "衰弱は、ゆっくり進んだ。", "巻き戻しは、数日遅れて来た。"] },
+  "死体ライフ": {
+    mid: ["穏やかな笑顔のまま殺され、「二人暮らし」が始まった。死体と過ごす間、巻き戻りは遅れる。",
+          "医務室の薬で眠らされ、そのまま目覚めなかった。隣には寝床が作られ、朝の挨拶が続いていた。",
+          "「死んだら、ずっと一緒だね」と微笑まれ、静かに殺された。"],
+    end: ["抵抗の跡も、恨みの言葉も残らなかった。", "少女たちが見つけるまで、周回は終わらなかった。", "クロエは最後まで、穏やかに笑っていた。"] },
+  "世話": {
+    mid: ["世話の名目で食事に薬を盛られ続けた。量が少しずつ増え、眠りが深くなりすぎていく。",
+          "食事も洗濯も全て握られ、薬入りの食事を断る方法を失った。疑いながらも、飲み続けるしかなかった。",
+          "弱々しい笑顔で出されるお茶に、蓄積した薬が混ざっていた。"],
+    end: ["ある夜、呼吸が浅くなったまま目覚めなかった。", "アオイは殺すつもりではなかった。気づくまで、時間がかかりすぎた。", "やがて心臓が止まった。"] },
+  "護衛": {
+    mid: ["リン本人は殺さない。他の少女たちと戦ってリンが倒れ、おじさんは連れ去られた先で殺された。",
+          "護衛のリンが囲まれて倒れた。その隙に、おじさんは誰のものにもならないまま殺された。",
+          "見張りのリンが背後から襲われて倒れた。忍び込んだ少女が、朝の前に終わらせた。"],
+    end: ["リンが駆けつけた時には、もう巻き戻しが始まっていた。", "守る者は倒れ、守られる者も残らなかった。", "規律は、数には勝てなかった。"] },
+  "捕食": {
+    mid: ["捕食された。腹の中にいる間は巻き戻らず、周回は消化が終わるまで続く。",
+          "抵抗も届かないまま食べられた。甘い匂いだけが、最後の記憶になった。",
+          "眠っている間に捕食され、目覚めることはなかった。"],
+    end: ["少女たちがモモを殺すまで、おじさんは戻ってこなかった。", "腹の中で、悪夢だけが続いていた。", "「おいしそう」という言葉の意味を理解した時には、もう遅かった。"] },
+  "手篭め": {
+    mid: ["寝込みを襲われ、抵抗も届かないまま殺された。朝の光を見ることはなかった。",
+          "枕元に立つセツナに気づいた時には、もう逃げ道がなかった。",
+          "夜通し拘束された末に殺された。包帯の少女は、普段通り大人しい顔をしていた。"],
+    end: ["恨みの言葉は、最後までなかった。", "そのまま朝を迎える前に終わった。", "目覚めた時には、手遅れだった。"] },
+  "": {
+    mid: ["部屋へ入り込まれ、夜ごと「大人同士の話」を聞かされ続けた。眠れない夜が重なっていく。",
+          "食事も休憩も隣で過ごすよう仕向けられ、食べられず、眠れず、体重が落ちていった。",
+          "他の少女を近づけられず、生活の全てを握られた。孤立と不眠が、少しずつ体を削っていった。"],
+    end: ["数日後の朝、心臓が止まった状態で見つかった。", "やがて倒れて戻らなかった。", "巻き戻しは数日遅れて来た。"] },
+};
+const DEATH_OPENINGS = [
+  (g, room, t) => fmt(t) + "、" + room.name + "で" + g.name + "と二人きりになった。",
+  (g, room, t) => room.name + "に残ったのは、" + g.name + "とおじさんだけだった。",
+  (g, room, t) => "誰もいない" + room.name + "で、" + g.name + "と向き合うことになった。",
+];
+function generateDeathText(girl, roomId, minute, avoid) {
+  const room = roomById(roomId);
+  const frag = DEATH_FRAGMENTS[girl.love] || DEATH_FRAGMENTS[""];
+  for (let i = 0; i < 12; i++) {
+    const text = pick(DEATH_OPENINGS)(girl, room, minute) + pick(frag.mid) + pick(frag.end);
+    if (text !== avoid) return text;
+  }
+  const patterns = girl.deathPatterns || [];
+  if (patterns.length) return pick(patterns.filter(p => p !== avoid).concat(patterns));
+  return pick(frag.mid) + pick(frag.end);
+}
+
+function openDeath(point) {
+  stopPlay();
+  const room = roomById(point.roomId);
+  currentDeath = { girl: point.girl, start: point.start, end: point.end, roomId: point.roomId,
+                   text: generateDeathText(point.girl, point.roomId, point.start, null) };
+  $("deathMeta").textContent = fmt(point.start) + "　" + floorName(room.floor) + "・" + room.name + "　" + (point.girl.stance || "");
+  $("deathSub").textContent = point.girl.stance === "護衛"
+    ? "リンは殺さない。護衛が破れた先で、おじさんは死ぬ。"
+    : point.girl.stance === "殺さない派"
+      ? point.girl.name + "はその場では殺さない。積み重なった先で、おじさんは死ぬ。"
+      : point.girl.name + "と二人きりになった時点で、周回は終わる。";
+  $("deathText").textContent = currentDeath.text;
+  $("deathOverlay").classList.add("open");
+}
+function gotoDeath(point) {
+  currentMinute = point.start;
+  currentFloor = roomById(point.roomId).floor;
+  lastDeathKey = point.girl.slug + "@" + point.start;
+  render();
+  openDeath(point);
+}
+function checkDeathEntry() {
+  const points = deathPoints();
+  const hit = points.find(p => currentMinute >= p.start && currentMinute < p.end);
+  if (hit) {
+    const key = hit.girl.slug + "@" + hit.start;
+    if (key !== lastDeathKey) { lastDeathKey = key; openDeath(hit); }
+  } else {
+    lastDeathKey = null;
+  }
+}
+$("anotherDeathBtn").onclick = () => {
+  if (!currentDeath) return;
+  currentDeath.text = generateDeathText(currentDeath.girl, currentDeath.roomId, currentDeath.start, currentDeath.text);
+  $("deathText").textContent = currentDeath.text;
+};
+$("rewindBtn").onclick = () => {
+  state.loopsToday += 1;
+  state.totalDeaths += 1;
+  save();
+  $("deathOverlay").classList.remove("open");
+  currentMinute = 420;
+  lastDeathKey = null;
+  notice = "朝7時。悪夢だったことにして、一日が始まる。";
+  render();
+};
+$("deathCloseBtn").onclick = () => $("deathOverlay").classList.remove("open");
+
+/* ===== 詳細・編集 ===== */
+function openSheet(html) { $("sheetBox").innerHTML = html; $("sheetOverlay").classList.add("open"); }
+function closeSheet() { $("sheetOverlay").classList.remove("open"); }
+$("sheetOverlay").addEventListener("click", e => { if (e.target === $("sheetOverlay")) closeSheet(); });
+
+function openDetail(slug) {
+  const ch = state.characters.find(c => c.slug === slug);
+  if (!ch) return;
+  const room = roomById(roomAt(ch, currentMinute));
+  const sched = [...ch.schedule].sort((a, b) => a[0] - b[0]);
+  const nowEntry = entryAt(ch, currentMinute);
+  let html = '<button class="close-x" onclick="closeSheet()">✕</button>';
+  html += '<h3><span class="cdot' + (ch.isOjisan ? " ojisan" : "") + '" style="background:' + (ch.isOjisan ? "" : esc(ch.color)) + '"></span>'
+    + esc(ch.name) + (ch.age ? "　" + esc(ch.age) : "") + "</h3>";
+  html += '<div class="sub">いまは' + floorName(room.floor) + "・" + esc(room.name) + "で「" + esc(nowEntry[2]) + "」</div>";
+  html += '<div class="kv">';
+  if (ch.love) html += "<b>愛の形：</b>" + esc(ch.love) + "<br>";
+  if (ch.stance) html += "<b>立ち位置：</b>" + esc(ch.stance) + "<br>";
+  if (ch.appearance) html += "<b>見た目：</b>" + esc(ch.appearance) + "<br>";
+  if (ch.note) html += "<b>メモ：</b>" + esc(ch.note) + "<br>";
+  html += "</div>";
+  html += '<div class="sheet-btns"><button class="btn btn-ghost" id="seeMapBtn">マップで見る</button>'
+    + '<button class="btn btn-primary" id="editBtn">編集</button></div>';
+  html += "<h2 class='sec'>" + state.dayNumber + "日目の移動</h2><div class='sched'>";
+  html += sched.map(e => {
+    const r = roomById(e[1]);
+    const isNow = e === nowEntry;
+    return '<div class="sched-row' + (isNow ? " now" : "") + '"><span class="t">' + fmt(e[0]) + "</span><span>"
+      + floorName(r.floor) + "・" + esc(r.name) + "</span><span>" + esc(e[2]) + "</span></div>";
+  }).join("");
+  html += "</div>";
+  openSheet(html);
+  $("seeMapBtn").onclick = () => { currentFloor = room.floor; closeSheet(); render(); };
+  $("editBtn").onclick = () => openEdit(slug);
+}
+
+function roomOptions(selected) {
+  return FLOORS.map(f => '<optgroup label="' + f.name + '">'
+    + ROOMS.filter(r => r.floor === f.id).map(r =>
+      '<option value="' + r.id + '"' + (r.id === selected ? " selected" : "") + ">" + esc(r.name) + "</option>").join("")
+    + "</optgroup>").join("");
+}
+function schedRowHtml(e) {
+  return '<div class="edit-row"><input type="text" class="time" value="' + fmt(e[0]) + '" inputmode="numeric">'
+    + "<select>" + roomOptions(e[1]) + "</select>"
+    + '<input type="text" class="act" value="' + esc(e[2]) + '">'
+    + '<button class="del" type="button">✕</button></div>';
+}
+function openEdit(slug) {
+  const ch = state.characters.find(c => c.slug === slug);
+  if (!ch) return;
+  let html = '<button class="close-x" onclick="closeSheet()">✕</button>';
+  html += "<h3>" + esc(ch.name) + "を編集</h3>";
+  html += '<label class="f">名前</label><input type="text" id="fName" value="' + esc(ch.name) + '" maxlength="30">';
+  html += '<label class="f">年齢</label><input type="text" id="fAge" value="' + esc(ch.age || "") + '">';
+  html += '<label class="f">色（髪色の点）</label><input type="color" id="fColor" value="' + esc(ch.color || "#888888") + '">';
+  if (!ch.isOjisan) {
+    html += '<label class="f">愛の形</label><input type="text" id="fLove" value="' + esc(ch.love || "") + '">';
+    html += '<label class="f">立ち位置</label><select id="fStance">'
+      + ["殺す派", "殺さない派", "護衛"].map(s => '<option' + (ch.stance === s ? " selected" : "") + ">" + s + "</option>").join("") + "</select>";
+    html += '<label class="f">死亡パターン（1行に1件）</label><textarea id="fPatterns" style="min-height:110px">'
+      + esc((ch.deathPatterns || []).join("\n")) + "</textarea>";
+  }
+  html += '<label class="f">見た目</label><textarea id="fAppearance">' + esc(ch.appearance || "") + "</textarea>";
+  html += '<label class="f">メモ</label><textarea id="fNote">' + esc(ch.note || "") + "</textarea>";
+  html += '<label class="f">スケジュール（時刻・部屋・行動）</label><div id="schedEdit">'
+    + [...ch.schedule].sort((a, b) => a[0] - b[0]).map(schedRowHtml).join("") + "</div>";
+  html += '<button class="btn btn-ghost" id="addRowBtn" type="button">＋ 移動を追加</button>';
+  html += '<div class="sheet-btns"><button class="btn btn-primary" id="saveBtn">保存</button>'
+    + '<button class="btn btn-ghost" id="cancelBtn">やめる</button>'
+    + (ch.isOjisan ? "" : '<button class="btn btn-danger" id="deleteBtn">削除</button>') + "</div>";
+  html += '<div id="deleteConfirm"></div>';
+  openSheet(html);
+  const bindDel = () => document.querySelectorAll("#schedEdit .del").forEach(b => b.onclick = () => b.parentElement.remove());
+  bindDel();
+  $("addRowBtn").onclick = () => {
+    $("schedEdit").insertAdjacentHTML("beforeend", schedRowHtml([720, "dining", ""]));
+    bindDel();
+  };
+  $("cancelBtn").onclick = () => openDetail(slug);
+  $("saveBtn").onclick = () => {
+    ch.name = $("fName").value.trim() || ch.name;
+    ch.age = $("fAge").value.trim();
+    ch.color = $("fColor").value;
+    if (!ch.isOjisan) {
+      ch.love = $("fLove").value.trim();
+      ch.stance = $("fStance").value;
+      ch.deathPatterns = $("fPatterns").value.split("\n").map(s => s.trim()).filter(Boolean);
+    }
+    ch.appearance = $("fAppearance").value.trim();
+    ch.note = $("fNote").value.trim();
+    const rows = [];
+    document.querySelectorAll("#schedEdit .edit-row").forEach(row => {
+      const t = row.querySelector(".time").value.trim();
+      const m = t.match(/^(\d{1,2}):(\d{2})$/);
+      if (!m) return;
+      const minute = Math.min(1439, Number(m[1]) * 60 + Number(m[2]));
+      rows.push([minute, row.querySelector("select").value, row.querySelector(".act").value.trim() || "滞在"]);
+    });
+    if (rows.length) ch.schedule = rows.sort((a, b) => a[0] - b[0]).slice(0, 48);
+    save();
+    render();
+    openDetail(slug);
+  };
+  const delBtn = $("deleteBtn");
+  if (delBtn) delBtn.onclick = () => {
+    $("deleteConfirm").innerHTML = '<div class="sheet-btns"><span style="align-self:center;font-weight:700">'
+      + esc(ch.name) + 'を削除する？</span><button class="btn btn-danger" id="deleteYes">削除する</button>'
+      + '<button class="btn btn-ghost" id="deleteNo">やめる</button></div>';
+    $("deleteYes").onclick = () => {
+      state.characters = state.characters.filter(c => c.slug !== slug);
+      save(); closeSheet(); render();
+    };
+    $("deleteNo").onclick = () => { $("deleteConfirm").innerHTML = ""; };
+  };
+}
+function openAdd() {
+  let html = '<button class="close-x" onclick="closeSheet()">✕</button>';
+  html += "<h3>キャラ追加</h3>";
+  html += '<label class="f">名前</label><input type="text" id="newName" maxlength="30" placeholder="名前">';
+  html += '<div class="sheet-btns"><button class="btn btn-primary" id="addYes">追加</button>'
+    + '<button class="btn btn-ghost" onclick="closeSheet()">やめる</button></div>';
+  openSheet(html);
+  $("addYes").onclick = () => {
+    const name = $("newName").value.trim();
+    if (!name) return;
+    const slug = "char-" + Date.now().toString(36);
+    state.characters.splice(state.characters.length - 1, 0, {
+      slug, name, age:"", color:"#b088c8", love:"", stance:"殺さない派",
+      appearance:"", note:"", deathPatterns:[],
+      schedule:[[0,"girls-cabin","就寝"],[420,"dining","朝食"],[720,"dining","昼食"],[1080,"dining","夕食"],[1350,"girls-cabin","就寝"]],
+    });
+    save(); render(); openDetail(slug);
+  };
+}
+
+/* ===== 次の日生成 ===== */
+const PREFERRED = {
+  maria:["lounge","deck","dining","kitchen"], yuki:["fridge","girls-cabin","stern-deck"],
+  hibana:["engine","fuel","stern-deck","deck"], mizuki:["stern-deck","deck","lounge","girls-cabin"],
+  sakura:["kitchen","girls-cabin","stern-deck","dining"], chloe:["cargo","medical","stern-deck","deck"],
+  aoi:["kitchen","laundry","deck","dining"], rin:["lookout","deck","stern-deck"],
+  momo:["deck","kitchen","stern-deck","dining"], setsuna:["lounge","girls-cabin","deck","lookout"],
+};
+const STALK_RATE = { rin:0.38, mizuki:0.28 };
+const ROOM_ACTIVITIES = {
+  deck:["甲板で風に吹かれる","甲板で読書","甲板を歩く"], bridge:["航路の確認","船橋で待つ"],
+  "stern-deck":["後部甲板で休憩","星を眺める","後部甲板で昼寝"], lookout:["見張り","遠くを眺める"],
+  dining:["お茶を飲む","食堂で待つ"], kitchen:["食事の手伝い","つまみ食い","仕込み"],
+  "girls-cabin":["船室でくつろぐ","昼寝","身支度"], "ojisan-room":["おじさんの部屋の前で待つ","部屋に入り込む"],
+  medical:["医務室で薬品の確認","医務室の整理"], bath:["入浴"], lounge:["談話室で談笑","談話室で読書"],
+  fridge:["冷蔵庫で待機","冷蔵庫の改造作業"], storage:["倉庫の整理","補給物資の確認"],
+  laundry:["洗濯","洗濯物を畳む"], cargo:["貨物室で何かを探す","積み荷の確認"],
+  engine:["機関室をうろつく","機関の様子を見る"], fuel:["燃料庫の前で何か考える"],
+};
+function generateDaySchedules() {
+  const oj = ojisan();
+  /* おじさんの骨格 */
+  const ojWork = ["engine","laundry","cargo","storage","fridge","lookout","deck","bridge","medical","fuel"];
+  const ojSched = [[0,"ojisan-room","就寝"],[420,"bridge","朝の見回り"],[450,"dining","朝食"]];
+  [540,630,720,810,900,990].forEach(t => {
+    const r = pick(ojWork);
+    ojSched.push([t, r, r === "engine" ? "機関の点検" : r === "bridge" ? "航路確認" : pick(ROOM_ACTIVITIES[r] || ["見回り"])]);
+  });
+  ojSched.push([1080,"dining","夕食"],[1200,pick(["bridge","deck","stern-deck"]),"夜の見回り"],[1290,"ojisan-room","読書"],[1380,"ojisan-room","就寝"]);
+  const ojRoomAt = t => { let cur = ojSched[0]; for (const e of ojSched) { if (e[0] <= t) cur = e; } return cur[1]; };
+
+  const result = {};
+  result[oj.slug] = ojSched;
+  for (const g of girls()) {
+    const sched = [[0,"girls-cabin","就寝"]];
+    if (Math.random() < 0.93) sched.push([420 + pick([0,0,30]), "dining", "朝食"]);
+    const pref = PREFERRED[g.slug] || ["deck","lounge","dining","girls-cabin"];
+    [540,630,720,810,900,990].forEach(t => {
+      if (t === 720 && Math.random() < 0.94) { sched.push([720,"dining","昼食"]); return; }
+      const stalk = Math.random() < (STALK_RATE[g.slug] || 0.15);
+      const room = stalk ? ojRoomAt(t) : pick(pref);
+      sched.push([t, room, stalk ? "穏やかに微笑んで付いて行く" : pick(ROOM_ACTIVITIES[room] || ["滞在"])]);
+    });
+    if (Math.random() < 0.94) sched.push([1080,"dining","夕食"]);
+    /* 夜の固有行動 */
+    if (g.slug === "rin" && Math.random() < 0.45) sched.push([1200,"ojisan-room","おじさんの部屋の前で警戒"],[1380,"lookout","夜間見張り"]);
+    else if (g.slug === "setsuna" && Math.random() < 0.4) sched.push([1200,"girls-cabin","起きている"],[1410,"ojisan-room","寝込みを襲う（未遂）"]);
+    else sched.push([1200, pick(["bath","stern-deck","lounge","girls-cabin"]), "夜の時間"],[1320,"girls-cabin","就寝準備"],[1350,"girls-cabin","就寝"]);
+    result[g.slug] = sched.sort((a,b) => a[0] - b[0]);
+  }
+  return result;
+}
+function countDeathPointsWith(schedules) {
+  const saved = state.characters.map(c => c.schedule);
+  state.characters.forEach(c => { if (schedules[c.slug]) c.schedule = schedules[c.slug]; });
+  const pts = deathPoints();
+  state.characters.forEach((c, i) => c.schedule = saved[i]);
+  return pts;
+}
+$("nextDayBtn").onclick = () => {
+  let best = null;
+  for (let i = 0; i < 16; i++) {
+    const schedules = generateDaySchedules();
+    const pts = countDeathPointsWith(schedules);
+    if (pts.length >= 1 && pts.length <= 3 && !pts.some(p => p.start === 420)) { best = schedules; break; }
+    if (!best) best = schedules;
+  }
+  state.characters.forEach(c => { if (best[c.slug]) c.schedule = best[c.slug]; });
+  const others = DAY_EVENTS.filter(e => e.title !== state.event.title);
+  state.event = clone(pick(others));
+  state.dayNumber += 1;
+  state.loopsToday = 0;
+  save();
+  currentMinute = 420;
+  currentFloor = "floor2";
+  lastDeathKey = null;
+  notice = state.dayNumber + "日目の朝。昨日のことは、悪夢だったことにした。";
+  render();
+};
+function resetVoyage() {
+  const fresh = initialState();
+  const settings = {};
+  state.characters.forEach(c => settings[c.slug] = c);
+  state.characters = fresh.characters.map(c => {
+    const cur = settings[c.slug];
+    return cur ? Object.assign({}, cur, { schedule: c.schedule }) : c;
+  });
+  state.dayNumber = 1;
+  state.event = fresh.event;
+  state.loopsToday = 0;
+  state.totalDeaths = 0;
+  resetConfirm = false;
+  save();
+  currentMinute = 720;
+  currentFloor = "floor2";
+  lastDeathKey = null;
+  notice = "";
+  render();
+}
+
+/* ===== 時間操作 ===== */
+function stopPlay() {
+  playing = false;
+  if (playTimer) { clearInterval(playTimer); playTimer = null; }
+  $("playBtn").textContent = "▶";
+}
+$("playBtn").onclick = () => {
+  if (playing) { stopPlay(); return; }
+  playing = true;
+  $("playBtn").textContent = "❚❚";
+  playTimer = setInterval(() => {
+    currentMinute += 30;
+    if (currentMinute > 1440) currentMinute = 420;
+    notice = "";
+    render();
+    checkDeathEntry();
+  }, 1000);
+};
+$("timeSlider").addEventListener("input", e => {
+  stopPlay();
+  currentMinute = Number(e.target.value);
+  notice = "";
+  render();
+  checkDeathEntry();
+});
+
+render();
+</script>
+</body>
+</html>
